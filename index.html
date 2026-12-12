@@ -62,18 +62,35 @@
     ::-webkit-scrollbar-thumb:hover {
       background: #D4AF37;
     }
-	/* Top Announcement Marquee */
+/* Top Announcement Marquee (iOS & Android Safe) */
+    @-webkit-keyframes jciMarquee {
+      0% { -webkit-transform: translate3d(0, 0, 0); transform: translate3d(0, 0, 0); }
+      100% { -webkit-transform: translate3d(-50%, 0, 0); transform: translate3d(-50%, 0, 0); }
+    }
     @keyframes jciMarquee {
-      0% { transform: translateX(0%); }
-      100% { transform: translateX(-50%); }
+      0% { -webkit-transform: translate3d(0, 0, 0); transform: translate3d(0, 0, 0); }
+      100% { -webkit-transform: translate3d(-50%, 0, 0); transform: translate3d(-50%, 0, 0); }
     }
     .animate-jci-marquee {
-      display: flex;
+      display: -webkit-inline-flex;
+      display: inline-flex;
+      flex-wrap: nowrap;
       width: max-content;
-      animation: jciMarquee 22s linear infinite;
+      -webkit-animation: jciMarquee 28s linear infinite;
+      animation: jciMarquee 28s linear infinite;
     }
-    .animate-jci-marquee:hover {
-      animation-play-state: paused;
+    @media (min-width: 768px) {
+      .animate-jci-marquee {
+        -webkit-animation-duration: 22s;
+        animation-duration: 22s;
+      }
+    }
+    /* 僅在支援滑鼠懸停的電腦版暫停，避免手機觸控後黏住不動 */
+    @media (hover: hover) and (pointer: fine) {
+      .animate-jci-marquee:hover {
+        -webkit-animation-play-state: paused;
+        animation-play-state: paused;
+      }
     }
   </style>
   
@@ -81,12 +98,12 @@
 <body class="min-h-screen flex flex-col selection:bg-jci-gold selection:text-jci-navy">
 
 <!-- Top Announcement Bar (Marquee) -->
-  <div class="bg-jci-navy text-jci-goldLight text-xs sm:text-sm pt-11 sm:pt-2.5 pb-2.5 border-b border-jci-gold/30 overflow-hidden">
+  <div class="bg-jci-navy text-jci-goldLight text-[11px] sm:text-sm pt-2.5 pb-2 sm:py-2.5 border-b border-jci-gold/30 overflow-hidden whitespace-nowrap select-none">
     <div class="animate-jci-marquee">
       <!-- 第一組循環內容 -->
-      <div class="flex items-center gap-10 pr-10 whitespace-nowrap font-medium">
-        <span class="inline-flex items-center gap-2">
-          <span class="inline-block w-2 h-2 rounded-full bg-jci-gold animate-pulse shrink-0"></span>
+      <div class="flex items-center shrink-0 gap-6 pr-6 md:gap-10 md:pr-10 whitespace-nowrap font-medium">
+        <span class="inline-flex items-center gap-1.5 sm:gap-2">
+          <span class="inline-block w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-jci-gold animate-pulse shrink-0"></span>
           <span>預購截止：<strong class="text-white">2027年1月29日</strong>，售完為止｜預購滿額即開團</span>
         </span>
         <span class="text-jci-gold/50">✦</span>
@@ -96,10 +113,10 @@
         <span class="text-jci-gold/50">✦</span>
       </div>
 
-      <!-- 第二組無縫銜接內容（與第一組完全相同） -->
-      <div class="flex items-center gap-10 pr-10 whitespace-nowrap font-medium" aria-hidden="true">
-        <span class="inline-flex items-center gap-2">
-          <span class="inline-block w-2 h-2 rounded-full bg-jci-gold animate-pulse shrink-0"></span>
+      <!-- 第二組無縫銜接內容 -->
+      <div class="flex items-center shrink-0 gap-6 pr-6 md:gap-10 md:pr-10 whitespace-nowrap font-medium" aria-hidden="true">
+        <span class="inline-flex items-center gap-1.5 sm:gap-2">
+          <span class="inline-block w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-jci-gold animate-pulse shrink-0"></span>
           <span>預購截止：<strong class="text-white">2027年1月29日</strong>，售完為止｜預購滿額即開團</span>
         </span>
         <span class="text-jci-gold/50">✦</span>
