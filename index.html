@@ -3052,12 +3052,15 @@ function doGet(e) {
       updateEditorImagePreview(trimmed);
     }
 
-    function clearProductImageInput() {
-      document.getElementById('edit-prod-image-data').value = '';
-      document.getElementById('edit-prod-image-url').value = '';
-      document.getElementById('edit-prod-image-file').value = '';
-      updateEditorImagePreview('');
-    }
+function clearProductImageInput() {
+  const dataEl = document.getElementById('edit-prod-image-data');
+  const urlEl = document.getElementById('edit-prod-image-url');
+  const fileEl = document.getElementById('edit-prod-file');
+  if (dataEl) dataEl.value = '';
+  if (urlEl) urlEl.value = '';
+  if (fileEl) fileEl.value = '';
+  updateEditorImagePreview('');
+}
 
     function openAdminProductEditor(productId = null) {
       const modal = document.getElementById('admin-product-modal');
