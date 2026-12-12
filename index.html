@@ -82,23 +82,21 @@
   <!-- Main Header / Navigation -->
   <header class="sticky top-0 z-40 bg-jci-navy/95 backdrop-blur-md text-white shadow-lg border-b border-jci-gold/20">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 sm:h-20 flex items-center justify-between gap-3">
-      <!-- Brand Logo (Strict no-wrap & shrink protection) -->
-      <button onclick="switchMainView('shop'); toggleMobileMenu(false);" class="flex items-center gap-2.5 sm:gap-3 text-left group focus:outline-none shrink-0">
-        <div class="w-10 h-10 sm:w-12 sm:h-12 rounded-xl gold-gradient p-0.5 shadow-md shrink-0 group-hover:scale-105 transition-transform">
-          <div class="w-full h-full bg-jci-navy rounded-[10px] flex flex-col items-center justify-center">
-            <span class="text-jci-gold font-black text-sm sm:text-base leading-none tracking-tighter">JCI</span>
-            <span class="text-[10px] text-white font-bold tracking-widest mt-0.5">75th</span>
-          </div>
+<!-- Brand Logo + 第75屆紀念商品 -->
+      <button onclick="switchMainView('shop'); toggleMobileMenu(false);" class="flex items-center gap-3 text-left group focus:outline-none shrink-0">
+        <div class="h-10 sm:h-12 px-2.5 py-1.5 rounded-xl bg-[#FFFDF9] border border-jci-gold/70 shadow-[0_0_14px_rgba(212,175,55,0.16)] flex items-center justify-center shrink-0 overflow-hidden group-hover:border-jci-gold transition-all">
+          <img src="./jci-logo.png" alt="JCI LOGO" class="h-7 sm:h-9 w-auto object-contain block" />
         </div>
-        <div class="min-w-0">
-          <div class="flex items-center gap-2 whitespace-nowrap">
-            <span class="font-black text-base sm:text-xl tracking-wide text-white">JCI TAIWAN</span>
-            <span class="hidden sm:inline-block px-2 py-0.5 text-[11px] font-bold rounded-full bg-jci-gold/20 text-jci-gold border border-jci-gold/40">第75屆紀念商品</span>
+        <span class="h-6 w-[1px] bg-jci-gold/35 shrink-0"></span>
+        <div class="min-w-0 leading-tight">
+          <div class="font-black text-sm sm:text-lg tracking-wide text-white whitespace-nowrap group-hover:text-jci-goldLight transition-colors">
+            JCI TAIWAN
           </div>
-          <p class="text-[11px] sm:text-xs text-slate-300 whitespace-nowrap mt-0.5">台灣青商凝聚力 · 共創世界影響力</p>
+          <div class="text-[11px] text-jci-gold/90 font-medium whitespace-nowrap mt-0.5">
+            第75屆紀念商品
+          </div>
         </div>
       </button>
-
       <!-- Desktop Navigation Actions (md and up) -->
       <nav class="hidden md:flex items-center gap-2 lg:gap-3 shrink-0">
         <button onclick="switchMainView('shop')" id="nav-shop" class="nav-btn px-3.5 py-2 rounded-xl text-sm font-bold whitespace-nowrap transition-all bg-jci-gold text-jci-navy">
@@ -420,61 +418,25 @@
             <p class="text-xs text-jci-goldLight mt-1">紀念商品成團統計 · 訂單對帳 · 上下架管理</p>
           </div>
 
-          <!-- Auth Tabs -->
-          <div class="grid grid-cols-2 border-b border-slate-200 bg-slate-50">
-            <button type="button" onclick="switchAuthTab('login')" id="tab-auth-login" class="py-3 text-sm font-black text-jci-navy border-b-2 border-jci-navy bg-white">
+     <!-- Auth Tabs (Single Login Mode) -->
+          <div class="border-b border-slate-200 bg-slate-50">
+            <div class="py-3 text-sm font-black text-jci-navy border-b-2 border-jci-navy bg-white text-center">
               管理員登入
-            </button>
-            <button type="button" onclick="switchAuthTab('register')" id="tab-auth-register" class="py-3 text-sm font-bold text-slate-500 hover:text-jci-navy">
-              註冊新帳號
-            </button>
+            </div>
           </div>
 
           <!-- Login Form -->
           <form id="form-admin-login" onsubmit="handleAdminLogin(event)" class="p-6 space-y-4">
             <div>
-              <label class="block text-xs font-bold text-slate-700 mb-1">帳號 / Email</label>
-              <input type="text" id="login-email" required value="admin@jci.org.tw" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-jci-navy" />
+              <label class="block text-xs font-bold text-slate-700 mb-1">管理員帳號</label>
+              <input type="text" id="login-email" required autocomplete="username" placeholder="請輸入管理員帳號" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-jci-navy" />
             </div>
             <div>
-              <label class="block text-xs font-bold text-slate-700 mb-1">密碼</label>
-              <input type="password" id="login-password" required value="jci2027" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-jci-navy" />
-            </div>
-            <div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-800 flex items-center justify-between">
-              <span>預設測試帳號已自動帶入，可直接登入體驗</span>
-              <button type="button" onclick="quickDemoLogin()" class="font-black underline text-jci-navy">一鍵登入</button>
+              <label class="block text-xs font-bold text-slate-700 mb-1">管理員密碼</label>
+              <input type="password" id="login-password" required autocomplete="current-password" placeholder="請輸入管理員密碼" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-jci-navy" />
             </div>
             <button type="submit" class="w-full py-3 rounded-xl gold-gradient text-jci-navy font-black text-sm shadow-md hover:brightness-105 transition-all">
               登入後台管理中心
-            </button>
-          </form>
-
-          <!-- Register Form -->
-          <form id="form-admin-register" onsubmit="handleAdminRegister(event)" class="hidden p-6 space-y-4">
-            <div class="grid grid-cols-2 gap-3">
-              <div>
-                <label class="block text-xs font-bold text-slate-700 mb-1">管理員姓名 *</label>
-                <input type="text" id="reg-name" required placeholder="例如：林青商" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-jci-navy" />
-              </div>
-              <div>
-                <label class="block text-xs font-bold text-slate-700 mb-1">所屬分會 / 職稱 *</label>
-                <input type="text" id="reg-chapter" required placeholder="例如：公關委員會" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-jci-navy" />
-              </div>
-            </div>
-            <div>
-              <label class="block text-xs font-bold text-slate-700 mb-1">帳號 / Email *</label>
-              <input type="email" id="reg-email" required placeholder="name@jci.org.tw" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-jci-navy" />
-            </div>
-            <div>
-              <label class="block text-xs font-bold text-slate-700 mb-1">設定密碼 *</label>
-              <input type="password" id="reg-password" required minlength="4" placeholder="至少4碼" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-jci-navy" />
-            </div>
-            <div>
-              <label class="block text-xs font-bold text-slate-700 mb-1">委員會邀請碼 * <span class="text-jci-goldDark font-normal">(預設邀請碼：JCI75)</span></label>
-              <input type="text" id="reg-code" required value="JCI75" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-bold uppercase focus:outline-none focus:border-jci-navy" />
-            </div>
-            <button type="submit" class="w-full py-3 rounded-xl bg-jci-navy text-jci-gold font-black text-sm shadow-md hover:bg-jci-navyLight transition-all">
-              完成註冊並自動登入
             </button>
           </form>
         </div>
@@ -491,7 +453,7 @@
               <h2 class="text-xl sm:text-2xl font-black mt-1">第75屆紀念商品後台管理中心</h2>
             </div>
             <div class="flex flex-wrap items-center gap-2">
-              <button onclick="resetAllTestDataToZero()" class="px-4 py-2.5 rounded-xl bg-rose-600/90 hover:bg-rose-500 text-white text-xs sm:text-sm font-bold flex items-center gap-1.5 shadow">
+              <button onclick="resetAllTestData()" class="px-4 py-2.5 rounded-xl bg-rose-600/90 hover:bg-rose-500 text-white text-xs sm:text-sm font-bold flex items-center gap-1.5 shadow">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
                 一鍵重置所有測試資料（成團進度歸 0）
               </button>
@@ -1003,8 +965,67 @@
     // 若您已部署完成 Google Apps Script，可直接將 /exec 網址貼入下方引號中作為全站預設值
     const DEFAULT_GAS_WEBHOOK_URL = "";
 
-    const GAS_APPS_SCRIPT_TEMPLATE = `function doPost(e) {
+    const GAS_APPS_SCRIPT_TEMPLATE = `// 可選：指定要把商品圖片存進哪個 Google 雲端硬碟資料夾 ID；留空則會自動建立「JCI75_商品圖片」資料夾
+var PRODUCT_IMAGE_FOLDER_ID = "";
+
+function getOrCreateImageFolder_() {
+  if (PRODUCT_IMAGE_FOLDER_ID && PRODUCT_IMAGE_FOLDER_ID.trim() !== "") {
+    return DriveApp.getFolderById(PRODUCT_IMAGE_FOLDER_ID.trim());
+  }
+  var folderName = "JCI75_商品圖片";
+  var folders = DriveApp.getFoldersByName(folderName);
+  if (folders.hasNext()) {
+    return folders.next();
+  }
+  return DriveApp.createFolder(folderName);
+}
+
+function doPost(e) {
   try {
+    var data = JSON.parse(e.postData.contents);
+
+    // 0. 上傳商品圖片至 Google 雲端硬碟
+    if (data.action === "uploadImage") {
+      if (!data.base64Data) {
+        return ContentService
+          .createTextOutput(JSON.stringify({ status: "error", message: "缺少圖片資料" }))
+          .setMimeType(ContentService.MimeType.JSON);
+      }
+
+      var base64Clean = String(data.base64Data);
+      var detectedMime = data.mimeType || "image/jpeg";
+      var matches = base64Clean.match(/^data:([^;]+);base64,(.+)$/);
+      if (matches) {
+        detectedMime = matches[1];
+        base64Clean = matches[2];
+      }
+
+      var ext = detectedMime.indexOf("png") !== -1 ? "png" : (detectedMime.indexOf("webp") !== -1 ? "webp" : "jpg");
+      var safeName = (data.fileName || ("product_" + new Date().getTime())).replace(/[^\\w\\u4e00-\\u9fa5\\-]/g, "_");
+      var fileName = safeName + "." + ext;
+
+      var decodedBytes = Utilities.base64Decode(base64Clean);
+      var blob = Utilities.newBlob(decodedBytes, detectedMime, fileName);
+      var folder = getOrCreateImageFolder_();
+      var file = folder.createFile(blob);
+
+      file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+
+      var fileId = file.getId();
+      var directViewUrl = "https://lh3.googleusercontent.com/d/" + fileId;
+
+      return ContentService
+        .createTextOutput(JSON.stringify({
+          status: "success",
+          action: "uploadImage",
+          fileId: fileId,
+          fileName: fileName,
+          imageUrl: directViewUrl,
+          driveUrl: file.getUrl()
+        }))
+        .setMimeType(ContentService.MimeType.JSON);
+    }
+
     var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName("Orders");
     if (!sheet) {
       sheet = SpreadsheetApp.getActiveSpreadsheet().insertSheet("Orders");
@@ -1013,46 +1034,103 @@
     if (sheet.getLastRow() === 0) {
       sheet.appendRow([
         "建立時間", "訂單編號", "訂購人姓名", "所屬分會", "聯絡電話",
-        "LINE_ID", "取貨方式", "寄送地址/自取區", "訂購明細", "結構化明細JSON",
-        "滿額贈品", "應付總額", "對帳狀態", "備註"
+        "LINE_ID", "取貨方式", "寄送地址/自取區",
+        "商品名稱", "規格/尺寸", "數量", "單價", "小計",
+        "滿額贈品", "訂單應付總額", "對帳狀態", "備註"
       ]);
     }
 
-    var data = JSON.parse(e.postData.contents);
-
-    // 支援後台更新既有訂單的對帳狀態
+    // 1. 後台更新對帳狀態：同步更新該「訂單編號」底下的所有列
     if (data.action === "updateStatus" && data.orderId) {
       var values = sheet.getDataRange().getValues();
+      var updated = false;
       for (var i = 1; i < values.length; i++) {
         if (String(values[i][1]) === String(data.orderId)) {
-          sheet.getRange(i + 1, 13).setValue(data.status || "待對帳確認");
-          return ContentService
-            .createTextOutput(JSON.stringify({ status: "success", action: "updateStatus", orderId: data.orderId }))
-            .setMimeType(ContentService.MimeType.JSON);
+          sheet.getRange(i + 1, 16).setValue(data.status || "待對帳確認");
+          updated = true;
         }
       }
       return ContentService
-        .createTextOutput(JSON.stringify({ status: "not_found", orderId: data.orderId }))
+        .createTextOutput(JSON.stringify({
+          status: updated ? "success" : "not_found",
+          action: "updateStatus",
+          orderId: data.orderId
+        }))
         .setMimeType(ContentService.MimeType.JSON);
     }
 
-    // 新增訂單列
-    sheet.appendRow([
-      data.createdAt || new Date().toLocaleString("zh-TW"),
-      data.orderId || "",
-      data.name || "",
-      data.chapter || "",
-      "'" + (data.phone || ""),
-      data.lineId || "",
-      data.deliveryMethod || "",
-      data.address || "",
-      data.itemsSummary || "",
-      data.itemsJson || "[]",
-      data.giftsSummary || "無",
-      data.totalAmount || 0,
-      data.status || "待對帳確認",
-      data.memo || ""
-    ]);
+    // 2. 解析商品明細陣列（同商品不同尺寸在陣列中已是獨立項目）
+    var items = [];
+    try {
+      items = JSON.parse(data.itemsJson || "[]");
+    } catch (err) {
+      items = [];
+    }
+
+    var hasOtherItem = items.some(function(it) { return it.productId !== "p10"; });
+    var rowsToAppend = [];
+    var productSum = 0;
+
+    items.forEach(function(item) {
+      var qty = Number(item.qty) || 1;
+      var unitPrice = Number(item.unitPrice) || 0;
+      if (item.productId === "p10" && hasOtherItem) {
+        unitPrice = 99;
+      }
+      var lineTotal = unitPrice * qty;
+      productSum += lineTotal;
+
+      rowsToAppend.push([
+        data.createdAt || new Date().toLocaleString("zh-TW"),
+        data.orderId || "",
+        data.name || "",
+        data.chapter || "",
+        "'" + (data.phone || ""),
+        data.lineId || "",
+        data.deliveryMethod || "",
+        data.address || "",
+        item.name || "",
+        item.option || "標準規格",
+        qty,
+        unitPrice,
+        lineTotal,
+        data.giftsSummary || "無",
+        data.totalAmount || 0,
+        data.status || "待對帳確認",
+        data.memo || ""
+      ]);
+    });
+
+    // 3. 若有運費，運費獨立寫入一列
+    var totalAmount = Number(data.totalAmount) || 0;
+    var shippingFee = totalAmount - productSum;
+    if (shippingFee > 0 || String(data.deliveryMethod).indexOf("郵寄") !== -1) {
+      var fee = shippingFee > 0 ? shippingFee : 120;
+      rowsToAppend.push([
+        data.createdAt || new Date().toLocaleString("zh-TW"),
+        data.orderId || "",
+        data.name || "",
+        data.chapter || "",
+        "'" + (data.phone || ""),
+        data.lineId || "",
+        data.deliveryMethod || "",
+        data.address || "",
+        "郵寄運費",
+        "宅配/郵寄",
+        1,
+        fee,
+        fee,
+        data.giftsSummary || "無",
+        totalAmount,
+        data.status || "待對帳確認",
+        data.memo || ""
+      ]);
+    }
+
+    if (rowsToAppend.length > 0) {
+      var startRow = sheet.getLastRow() + 1;
+      sheet.getRange(startRow, 1, rowsToAppend.length, 17).setValues(rowsToAppend);
+    }
 
     return ContentService
       .createTextOutput(JSON.stringify({ status: "success", orderId: data.orderId }))
@@ -1072,15 +1150,59 @@ function doGet(e) {
       .createTextOutput(JSON.stringify([]))
       .setMimeType(ContentService.MimeType.JSON);
   }
+
   var rows = sheet.getDataRange().getValues();
-  var headers = rows[0];
-  var result = rows.slice(1).map(function(row) {
-    var obj = {};
-    headers.forEach(function(h, i) { obj[h] = row[i]; });
-    return obj;
+  var grouped = {};
+  var orderList = [];
+
+  for (var i = 1; i < rows.length; i++) {
+    var r = rows[i];
+    var oid = String(r[1] || "").trim();
+    if (!oid) continue;
+
+    if (!grouped[oid]) {
+      grouped[oid] = {
+        "建立時間": r[0],
+        "訂單編號": oid,
+        "訂購人姓名": r[2],
+        "所屬分會": r[3],
+        "聯絡電話": r[4],
+        "LINE_ID": r[5],
+        "取貨方式": r[6],
+        "寄送地址/自取區": r[7],
+        "訂購明細": "",
+        "結構化明細JSON": "[]",
+        "滿額贈品": r[13],
+        "應付總額": r[14],
+        "對帳狀態": r[15],
+        "備註": r[16],
+        _items: []
+      };
+      orderList.push(grouped[oid]);
+    }
+
+    var itemName = String(r[8] || "");
+    if (itemName && itemName !== "郵寄運費") {
+      grouped[oid]._items.push({
+        productId: "sheet_item",
+        name: itemName,
+        option: String(r[9] || ""),
+        qty: Number(r[10]) || 1,
+        unitPrice: Number(r[11]) || 0
+      });
+    }
+  }
+
+  orderList.forEach(function(o) {
+    o["訂購明細"] = o._items.map(function(it) {
+      return it.name + "(" + it.option + ") x" + it.qty;
+    }).join(" / ");
+    o["結構化明細JSON"] = JSON.stringify(o._items);
+    delete o._items;
   });
+
   return ContentService
-    .createTextOutput(JSON.stringify(result))
+    .createTextOutput(JSON.stringify(orderList))
     .setMimeType(ContentService.MimeType.JSON);
 }`;
 
@@ -1460,22 +1582,6 @@ function doGet(e) {
       } else {
         orders = [];
         saveOrders();
-      }
-
-      // Load Admins
-      const savedAdmins = localStorage.getItem(STORAGE_KEYS.ADMINS);
-      if (savedAdmins) {
-        admins = JSON.parse(savedAdmins);
-      } else {
-        admins = [
-          {
-            name: '總會公關形象委員會',
-            chapter: '總會第75屆',
-            email: 'admin@jci.org.tw',
-            password: 'jci2027'
-          }
-        ];
-        localStorage.setItem(STORAGE_KEYS.ADMINS, JSON.stringify(admins));
       }
 
       // Load Session
@@ -2656,76 +2762,34 @@ function doGet(e) {
     }
 
     // ==================== 9. ADMIN AUTH & MANAGEMENT SYSTEM ====================
-    function switchAuthTab(tab) {
-      const loginForm = document.getElementById('form-admin-login');
-      const regForm = document.getElementById('form-admin-register');
-      const loginTab = document.getElementById('tab-auth-login');
-      const regTab = document.getElementById('tab-auth-register');
-
-      if (tab === 'login') {
-        loginForm.classList.remove('hidden');
-        regForm.classList.add('hidden');
-        loginTab.className = 'py-3 text-sm font-black text-jci-navy border-b-2 border-jci-navy bg-white';
-        regTab.className = 'py-3 text-sm font-bold text-slate-500 hover:text-jci-navy';
-      } else {
-        loginForm.classList.add('hidden');
-        regForm.classList.remove('hidden');
-        regTab.className = 'py-3 text-sm font-black text-jci-navy border-b-2 border-jci-navy bg-white';
-        loginTab.className = 'py-3 text-sm font-bold text-slate-500 hover:text-jci-navy';
-      }
-    }
+    const SINGLE_ADMIN_ACCOUNT = {
+      name: '第75屆紀念商品管理員',
+      chapter: 'JCI TAIWAN 會務後台',
+      username: 'JCI2027',
+      password: '2027JCI'
+    };
 
     function handleAdminLogin(e) {
       e.preventDefault();
-      const email = document.getElementById('login-email').value.trim().toLowerCase();
-      const pwd = document.getElementById('login-password').value;
+      const userEl = document.getElementById('login-email');
+      const passEl = document.getElementById('login-password');
+      const inputUser = (userEl ? userEl.value : '').trim();
+      const inputPass = passEl ? passEl.value : '';
 
-      const found = admins.find(a => a.email.toLowerCase() === email && a.password === pwd);
-      if (!found) {
-        showToast('帳號或密碼錯誤，請重新確認或註冊新管理員帳號！');
-        return;
+      if (inputUser === SINGLE_ADMIN_ACCOUNT.username && inputPass === SINGLE_ADMIN_ACCOUNT.password) {
+        currentAdmin = {
+          name: SINGLE_ADMIN_ACCOUNT.name,
+          chapter: SINGLE_ADMIN_ACCOUNT.chapter,
+          email: SINGLE_ADMIN_ACCOUNT.username
+        };
+        localStorage.setItem(STORAGE_KEYS.SESSION, JSON.stringify(currentAdmin));
+        if (passEl) passEl.value = '';
+        updateAdminAuthUI();
+        renderAdminDashboard();
+        showToast('已登入後台管理中心！');
+      } else {
+        showToast('帳號或密碼錯誤，請重新輸入！');
       }
-
-      currentAdmin = found;
-      localStorage.setItem(STORAGE_KEYS.SESSION, JSON.stringify(currentAdmin));
-      updateAdminAuthUI();
-      showToast(`歡迎回來，${found.name}！`);
-    }
-
-    function quickDemoLogin() {
-      currentAdmin = admins[0];
-      localStorage.setItem(STORAGE_KEYS.SESSION, JSON.stringify(currentAdmin));
-      updateAdminAuthUI();
-      showToast('已使用預設管理員帳號登入！');
-    }
-
-    function handleAdminRegister(e) {
-      e.preventDefault();
-      const name = document.getElementById('reg-name').value.trim();
-      const chapter = document.getElementById('reg-chapter').value.trim();
-      const email = document.getElementById('reg-email').value.trim().toLowerCase();
-      const password = document.getElementById('reg-password').value;
-      const code = document.getElementById('reg-code').value.trim().toUpperCase();
-
-      if (code !== 'JCI75') {
-        showToast('委員會邀請碼不正確（預設測試邀請碼為 JCI75）');
-        return;
-      }
-
-      if (admins.some(a => a.email.toLowerCase() === email)) {
-        showToast('此 Email 已經註冊過，請直接登入！');
-        switchAuthTab('login');
-        return;
-      }
-
-      const newAdmin = { name, chapter, email, password };
-      admins.push(newAdmin);
-      localStorage.setItem(STORAGE_KEYS.ADMINS, JSON.stringify(admins));
-
-      currentAdmin = newAdmin;
-      localStorage.setItem(STORAGE_KEYS.SESSION, JSON.stringify(currentAdmin));
-      updateAdminAuthUI();
-      showToast('管理員帳號註冊成功並已自動登入！');
     }
 
     function handleAdminLogout() {
@@ -3048,7 +3112,7 @@ function doGet(e) {
     function handleProductImageUrlInput(urlVal) {
       const trimmed = (urlVal || '').trim();
       document.getElementById('edit-prod-image-data').value = trimmed;
-      document.getElementById('edit-prod-image-file').value = '';
+      document.getElementById('edit-prod-file').value = '';
       updateEditorImagePreview(trimmed);
     }
 
