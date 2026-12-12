@@ -937,7 +937,18 @@
             <label class="block text-xs font-bold text-slate-700 mb-1">備註事項（如方案A贈品擇一：領帶夾或絲巾扣）</label>
             <textarea id="order-memo" rows="2" placeholder="若有購買方案A請註明贈品要選「金屬領帶夾」或「X型絲巾扣」" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-jci-navy"></textarea>
           </div>
-
+			<!-- 方案 A 贈品選擇區（當購物車符合條件時自動顯示） -->
+          <div id="plan-a-gift-selector-box" class="hidden p-4 rounded-2xl bg-jci-navy/5 border-2 border-jci-gold/60 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-black text-jci-navy flex items-center gap-1.5">
+                <span class="px-2 py-0.5 rounded bg-jci-navy text-jci-gold text-[10px]">方案 A 禮遇</span>
+                請選擇典藏旗艦組贈品（可選領帶夾或絲巾扣）
+              </span>
+            </div>
+            <div id="plan-a-gift-selects-container" class="space-y-2">
+              <!-- 由 JS 依配對組數動態產生下拉選單 -->
+            </div>
+          </div>
           <!-- Price Breakdown -->
           <div class="bg-slate-50 rounded-2xl p-4 border border-slate-200 space-y-2 text-sm">
             <div class="flex justify-between text-slate-600">
@@ -2427,26 +2438,80 @@ function doGet(e) {
       let totalOtherQty = 0;
       let toteQty = 0;
 
+      // 各方案計算用計數器
+      let liquorQty = 0;      // p1 金門紀念酒
+      let jacketQty = 0;      // p2 雙面穿飛行夾克
+      let mixBQty = 0;        // p6 紀念紙扇 + p8 山形威士忌杯
+      let pb1Qty = 0;         // p12 口袋型雙頭行動電源
+      let pb2Qty = 0;         // p13 無線行動電源
+      let hkfMascotQty = 0;   // p9 單條 - 吉祥物
+      let hkfWhiteQty = 0;    // p9 單條 - 白色
+      let hkfBlackQty = 0;    // p9 單條 - 黑色
+
       cart.forEach(item => {
         rawSubtotal += item.unitPrice * item.qty;
+
         if (item.productId === 'p10') {
           toteQty += item.qty;
         } else {
           totalOtherQty += item.qty;
         }
+
+        if (item.productId === 'p1') liquorQty += item.qty;
+        if (item.productId === 'p2') jacketQty += item.qty;
+        if (item.productId === 'p6' || item.productId === 'p8') mixBQty += item.qty;
+        if (item.productId === 'p12') pb1Qty += item.qty;
+        if (item.productId === 'p13') pb2Qty += item.qty;
+
+        if (item.productId === 'p9') {
+          if (item.option.includes('吉祥物')) hkfMascotQty += item.qty;
+          else if (item.option.includes('白色')) hkfWhiteQty += item.qty;
+          else if (item.option.includes('黑色')) hkfBlackQty += item.qty;
+        }
       });
 
-      // Rule: Buying ANY other product makes all white tote bags (p10) NT$99 instead of NT$199 (unlimited qty)
+      const discountDetails = [];
       let discount = 0;
+
+      // 1. 白色帆布袋加購價 ($199 -> $99)
       let totePromoApplied = false;
       if (totalOtherQty > 0 && toteQty > 0) {
-        discount = toteQty * (199 - 99);
+        const toteDisc = toteQty * (199 - 99);
+        discount += toteDisc;
         totePromoApplied = true;
+        discountDetails.push(`白色帆布袋加購優惠 (${toteQty}個)：-NT$${toteDisc.toLocaleString()}`);
       }
+
+      // 2. 方案 B：紙扇 / 威士忌杯 任選 3 組 NT$1,000（原價 $1,050，每 3 件折 $50）
+      const planBSets = Math.floor(mixBQty / 3);
+      if (planBSets > 0) {
+        const planBDisc = planBSets * 50;
+        discount += planBDisc;
+        discountDetails.push(`方案 B 雅緻混搭組 (${planBSets}組)：-NT$${planBDisc.toLocaleString()}`);
+      }
+
+      // 3. 方案 C：雙頭行動電源 + 無線行動電源 合購價 NT$1,199（原價 $1,298，每對折 $99）
+      const planCSets = Math.min(pb1Qty, pb2Qty);
+      if (planCSets > 0) {
+        const planCDisc = planCSets * 99;
+        discount += planCDisc;
+        discountDetails.push(`方案 C 電力滿載組 (${planCSets}組)：-NT$${planCDisc.toLocaleString()}`);
+      }
+
+      // 4. 方案 D：若客人分別單買三色手帕各 1 條 ($160×3=$480)，自動折抵成三色組優惠價 $450（每套折 $30）
+      const planDSets = Math.min(hkfMascotQty, hkfWhiteQty, hkfBlackQty);
+      if (planDSets > 0) {
+        const planDDisc = planDSets * 30;
+        discount += planDDisc;
+        discountDetails.push(`方案 D 手帕三色湊齊優惠 (${planDSets}組)：-NT$${planDDisc.toLocaleString()}`);
+      }
+
+      // 5. 方案 A：金門紀念酒 + 雙面穿飛行夾克 配對組數（每組贈領帶夾或絲巾扣擇一）
+      const planASets = Math.min(liquorQty, jacketQty);
 
       const netProductTotal = rawSubtotal - discount;
 
-      // Free gifts based on single-order net product total
+      // 單筆滿額贈品（依折抵後商品金額計算）
       const freeGifts = [];
       if (netProductTotal >= 2000) {
         freeGifts.push('JCI 水晶轉印貼（只送不賣）');
@@ -2465,8 +2530,13 @@ function doGet(e) {
       return {
         rawSubtotal,
         discount,
+        discountDetails,
         totePromoApplied,
         toteQty,
+        planASets,
+        planBSets,
+        planCSets,
+        planDSets,
         netProductTotal,
         shippingFee,
         finalTotal: netProductTotal + shippingFee,
@@ -2874,7 +2944,7 @@ function doGet(e) {
       updateCartUI();
     }
 
-    function updateCartUI() {
+   function updateCartUI() {
       const totalCount = cart.reduce((acc, item) => acc + item.qty, 0);
       document.getElementById('cart-badge').textContent = totalCount;
       const mobileBadge = document.getElementById('cart-badge-mobile');
@@ -2923,7 +2993,7 @@ function doGet(e) {
         `;
       }).join('');
 
-      // Promo & Tiered Gifts Box
+      // 優惠明細與滿額禮提示區塊
       promoBox.classList.remove('hidden');
       let nextTierHint = '';
       if (totals.netProductTotal < 2000) {
@@ -2937,18 +3007,56 @@ function doGet(e) {
       }
 
       promoBox.innerHTML = `
-        <div class="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-xs space-y-1.5">
+        <div class="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-xs space-y-2">
           <div class="text-amber-900">${nextTierHint}</div>
-          ${totals.freeGifts.length > 0 ? `
+
+          ${totals.discountDetails.length > 0 ? `
             <div class="pt-1.5 border-t border-amber-200/80">
-              <div class="font-black text-emerald-800 mb-1">✓ 本單已獲得單筆滿額贈品：</div>
+              <div class="font-black text-jci-navy mb-1">✨ 已自動套用組合／加購優惠：</div>
               <ul class="space-y-0.5 text-emerald-700 font-bold">
+                ${totals.discountDetails.map(d => `<li>• ${d}</li>`).join('')}
+              </ul>
+            </div>
+          ` : ''}
+
+          ${(totals.freeGifts.length > 0 || totals.planASets > 0) ? `
+            <div class="pt-1.5 border-t border-amber-200/80">
+              <div class="font-black text-emerald-800 mb-1">✓ 本單已獲得贈品禮遇：</div>
+              <ul class="space-y-0.5 text-emerald-700 font-bold">
+                ${totals.planASets > 0 ? `<li>🎁 方案 A 典藏旗艦組贈禮 × ${totals.planASets} 份（請於下方結帳區選擇款式）</li>` : ''}
                 ${totals.freeGifts.map(g => `<li>🎁 ${g}</li>`).join('')}
               </ul>
             </div>
           ` : ''}
         </div>
       `;
+
+      // 動態渲染方案 A 贈品選擇下拉選單（保留已選項目）
+      const planABox = document.getElementById('plan-a-gift-selector-box');
+      const planAContainer = document.getElementById('plan-a-gift-selects-container');
+      if (planABox && planAContainer) {
+        if (totals.planASets > 0) {
+          const prevChoices = Array.from(planAContainer.querySelectorAll('select')).map(s => s.value);
+          planABox.classList.remove('hidden');
+          let selectsHTML = '';
+          for (let i = 0; i < totals.planASets; i++) {
+            const chosen = prevChoices[i] || 'JCI 金屬領帶夾';
+            selectsHTML += `
+              <div class="flex items-center gap-2">
+                <span class="text-xs font-bold text-slate-600 shrink-0">第 ${i + 1} 組贈品：</span>
+                <select class="plan-a-gift-select flex-1 px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-black text-jci-navy focus:outline-none focus:border-jci-navy">
+                  <option value="JCI 金屬領帶夾" ${chosen === 'JCI 金屬領帶夾' ? 'selected' : ''}>JCI 金屬領帶夾（仿金電鍍）</option>
+                  <option value="JCI X型絲巾扣" ${chosen === 'JCI X型絲巾扣' ? 'selected' : ''}>JCI X型絲巾扣（珍珠貝母光澤）</option>
+                </select>
+              </div>
+            `;
+          }
+          planAContainer.innerHTML = selectsHTML;
+        } else {
+          planABox.classList.add('hidden');
+          planAContainer.innerHTML = '';
+        }
+      }
 
       formEl.classList.remove('hidden');
       document.getElementById('summary-subtotal').textContent = `NT$${totals.rawSubtotal.toLocaleString()}`;
@@ -2973,6 +3081,15 @@ function doGet(e) {
       const randPart = Math.floor(100 + Math.random() * 900);
       const orderId = `JCI75-${datePart}-${randPart}`;
 
+      // 收集方案 A 所選擇的贈品項目
+      const selectedPlanAGifts = Array.from(document.querySelectorAll('.plan-a-gift-select'))
+        .map((sel, idx) => `方案A贈品(${idx + 1})：${sel.value}`);
+
+      const combinedGifts = [...selectedPlanAGifts, ...totals.freeGifts];
+      const userMemo = document.getElementById('order-memo').value.trim();
+      const promoNote = totals.discountDetails.length > 0 ? `[套用優惠：${totals.discountDetails.join('；')}]` : '';
+      const finalMemo = [promoNote, userMemo].filter(Boolean).join(' ');
+
       const newOrder = {
         orderId,
         createdAt: `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`,
@@ -2984,19 +3101,16 @@ function doGet(e) {
         region: deliveryMethod === 'pickup' ? document.getElementById('order-region').value : '',
         address: deliveryMethod === 'mail' ? document.getElementById('order-address').value.trim() : '',
         paymentNote: document.getElementById('order-payment-note').value,
-        memo: document.getElementById('order-memo').value.trim(),
+        memo: finalMemo,
         items: JSON.parse(JSON.stringify(cart)),
         subtotal: totals.rawSubtotal,
         discount: totals.discount,
         shippingFee: totals.shippingFee,
         totalAmount: totals.finalTotal,
-        freeGifts: totals.freeGifts,
+        freeGifts: combinedGifts,
         status: '待對帳確認',
         synced: false
       };
-
-      orders.unshift(newOrder);
-      saveOrders();
 
       // Clear Cart
       cart = [];
