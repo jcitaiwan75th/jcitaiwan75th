@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>JCI TAIWAN 第75屆紀念商品預購網站｜公關形象委員會</title>
+  <title>JCI TAIWAN 第75屆紀念商品預購網站</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -62,23 +62,54 @@
     ::-webkit-scrollbar-thumb:hover {
       background: #D4AF37;
     }
+	/* Top Announcement Marquee */
+    @keyframes jciMarquee {
+      0% { transform: translateX(0%); }
+      100% { transform: translateX(-50%); }
+    }
+    .animate-jci-marquee {
+      display: flex;
+      width: max-content;
+      animation: jciMarquee 22s linear infinite;
+    }
+    .animate-jci-marquee:hover {
+      animation-play-state: paused;
+    }
   </style>
+  
 </head>
 <body class="min-h-screen flex flex-col selection:bg-jci-gold selection:text-jci-navy">
 
-  <!-- Top Announcement Bar (Safe-area aware for mobile overlay controls) -->
-  <div class="bg-jci-navy text-jci-goldLight text-xs sm:text-sm pt-11 sm:pt-2.5 pb-2.5 px-4 border-b border-jci-gold/30">
-    <div class="max-w-7xl mx-auto flex items-center justify-between gap-3 overflow-x-auto">
-      <div class="flex items-center gap-2 font-medium whitespace-nowrap">
-        <span class="inline-block w-2 h-2 rounded-full bg-jci-gold animate-pulse shrink-0"></span>
-        <span>預購截止：<strong class="text-white">2027年1月29日</strong>，售完為止｜預購滿額即開團</span>
+<!-- Top Announcement Bar (Marquee) -->
+  <div class="bg-jci-navy text-jci-goldLight text-xs sm:text-sm pt-11 sm:pt-2.5 pb-2.5 border-b border-jci-gold/30 overflow-hidden">
+    <div class="animate-jci-marquee">
+      <!-- 第一組循環內容 -->
+      <div class="flex items-center gap-10 pr-10 whitespace-nowrap font-medium">
+        <span class="inline-flex items-center gap-2">
+          <span class="inline-block w-2 h-2 rounded-full bg-jci-gold animate-pulse shrink-0"></span>
+          <span>預購截止：<strong class="text-white">2027年1月29日</strong>，售完為止｜預購滿額即開團</span>
+        </span>
+        <span class="text-jci-gold/50">✦</span>
+        <span>買任一商品加購「白色帆布袋」只要 <strong class="text-white">$99/個</strong>（不限數量）</span>
+        <span class="text-jci-gold/50">✦</span>
+        <span>單筆滿 $2,000 / $5,000 / $10,000 享階梯滿額好禮疊加送</span>
+        <span class="text-jci-gold/50">✦</span>
       </div>
-      <div class="text-xs text-slate-300 hidden lg:block whitespace-nowrap">
-        國際青年商會中華民國總會 第75屆 公關形象委員會
+
+      <!-- 第二組無縫銜接內容（與第一組完全相同） -->
+      <div class="flex items-center gap-10 pr-10 whitespace-nowrap font-medium" aria-hidden="true">
+        <span class="inline-flex items-center gap-2">
+          <span class="inline-block w-2 h-2 rounded-full bg-jci-gold animate-pulse shrink-0"></span>
+          <span>預購截止：<strong class="text-white">2027年1月29日</strong>，售完為止｜預購滿額即開團</span>
+        </span>
+        <span class="text-jci-gold/50">✦</span>
+        <span>買任一商品加購「白色帆布袋」只要 <strong class="text-white">$99/個</strong>（不限數量）</span>
+        <span class="text-jci-gold/50">✦</span>
+        <span>單筆滿 $2,000 / $5,000 / $10,000 享階梯滿額好禮疊加送</span>
+        <span class="text-jci-gold/50">✦</span>
       </div>
     </div>
   </div>
-
   <!-- Main Header / Navigation -->
   <header class="sticky top-0 z-40 bg-jci-navy/95 backdrop-blur-md text-white shadow-lg border-b border-jci-gold/20">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 sm:h-20 flex items-center justify-between gap-3">
@@ -92,7 +123,7 @@
         <span class="h-7 w-[1px] bg-jci-gold/40 shrink-0"></span>
         <div class="min-w-0">
           <div class="font-black text-base sm:text-xl tracking-wide text-white whitespace-nowrap group-hover:text-jci-goldLight transition-colors">
-            第75屆紀念商品
+            國際青年商會中華民國總會75th 紀念商品
           </div>
         </div>
       </button>
