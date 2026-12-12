@@ -868,8 +868,39 @@
         <h3 id="admin-prod-modal-title" class="font-black text-lg">新增紀念商品</h3>
         <button onclick="closeAdminProductEditor()" class="text-slate-300 hover:text-white">✕</button>
       </div>
-      <form onsubmit="saveAdminProduct(event)" class="p-6 space-y-4 text-sm max-h-[80vh] overflow-y-auto">
+      <form onsubmit="saveAdminProduct(event)" class="p-6 space-y-4 text-sm max-h-[82vh] overflow-y-auto">
         <input type="hidden" id="edit-prod-id" />
+        <input type="hidden" id="edit-prod-image-data" />
+
+        <!-- 商品圖片上傳與預覽區 -->
+        <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
+          <div class="flex items-center justify-between">
+            <label class="block text-xs font-black text-jci-navy">商品圖片（支援本機上傳自動壓縮 / 貼上圖片網址）</label>
+            <button type="button" onclick="clearProductImageInput()" class="text-xs font-bold text-rose-600 hover:underline">
+              清除圖片（改回預設圖示）
+            </button>
+          </div>
+
+          <div class="flex flex-col sm:flex-row items-center gap-4">
+            <!-- 即時預覽框 -->
+            <div id="edit-prod-img-preview" class="w-32 h-24 rounded-xl border-2 border-dashed border-slate-300 bg-white flex items-center justify-center overflow-hidden shrink-0 text-xs text-slate-400 font-bold">
+              預設圖示
+            </div>
+
+            <!-- 上傳按鈕與網址輸入 -->
+            <div class="flex-1 w-full space-y-2">
+              <label class="cursor-pointer inline-flex items-center justify-center gap-2 w-full py-2 px-3 rounded-xl bg-jci-navy text-jci-gold text-xs font-black hover:bg-jci-navyLight transition-all">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+                <span>從電腦 / 手機選擇圖片上傳</span>
+                <input type="file" id="edit-prod-file" accept="image/*" onchange="handleProductImageFile(event)" class="hidden" />
+              </label>
+
+              <input type="url" id="edit-prod-image-url" oninput="handleProductImageUrlInput(this.value)" placeholder="或貼上外部圖片網址 https://..." class="w-full px-3 py-1.5 rounded-xl border border-slate-300 text-xs bg-white focus:outline-none focus:border-jci-navy" />
+              <p class="text-[11px] text-slate-400">系統會自動將上傳照片最佳化壓縮，確保網頁載入流暢。</p>
+            </div>
+          </div>
+        </div>
+
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label class="block text-xs font-bold text-slate-700 mb-1">商品名稱 *</label>
@@ -960,6 +991,14 @@
   </div>
 
   <script>
+  // 統一渲染商品媒體：有上傳照片/網址就顯示照片，否則顯示預設 SVG
+    function renderProductMedia(product, imgClass = 'w-full h-full object-cover') {
+      if (product && product.imageUrl) {
+        return `<img src="${product.imageUrl}" alt="${product.name}" class="${imgClass}" loading="lazy" />`;
+      }
+      return getProductArtworkSVG(product ? product.visualType : 'totebag');
+    }
+	
     // ==================== 0. GOOGLE SHEETS WEBHOOK DEFAULT CONFIG ====================
     // 若您已部署完成 Google Apps Script，可直接將 /exec 網址貼入下方引號中作為全站預設值
     const DEFAULT_GAS_WEBHOOK_URL = "";
@@ -2107,7 +2146,7 @@ function doGet(e) {
           <article onclick="openProductModal('${p.id}')" class="group bg-white rounded-2xl border border-slate-200 hover:border-jci-gold shadow-sm hover:shadow-xl transition-all duration-200 overflow-hidden flex flex-col cursor-pointer">
             <!-- Artwork Header -->
             <div class="relative h-44 bg-slate-100 overflow-hidden">
-              ${getProductArtworkSVG(p.visualType)}
+              ${renderProductMedia(p)}
               <span class="absolute top-3 left-3 px-2.5 py-1 rounded-lg bg-jci-navy/90 text-jci-gold text-[11px] font-bold backdrop-blur-sm">
                 ${p.category}
               </span>
@@ -2198,7 +2237,7 @@ function doGet(e) {
           <!-- Left Visual -->
           <div class="md:col-span-5 space-y-4">
             <div class="h-56 sm:h-64 rounded-2xl overflow-hidden border border-slate-200 shadow-inner">
-              ${getProductArtworkSVG(p.visualType)}
+             ${renderProductMedia(p)}
             </div>
             <div class="bg-jci-navy rounded-2xl p-4 text-white">
               <div class="flex justify-between text-xs font-bold mb-1.5">
@@ -2914,25 +2953,139 @@ function doGet(e) {
       showToast(`已刪除商品「${removed.name}」`);
     }
 
+// ==================== 後台商品編輯＋圖片壓縮＋即時預覽 ====================
+    function updateEditorImagePreview(src) {
+      const box = document.getElementById('edit-prod-img-preview');
+      if (!box) return;
+      if (src) {
+        box.innerHTML = `<img src="${src}" class="w-full h-full object-cover" alt="預覽圖" />`;
+      } else {
+        box.innerHTML = `<span>預設圖示</span>`;
+      }
+    }
+
+    async function uploadImageToGoogleDrive(base64DataUrl, fileName) {
+      const webhookUrl = getGasWebhookUrl();
+      if (!webhookUrl) return null;
+
+      try {
+        const res = await fetch(webhookUrl, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'text/plain;charset=utf-8'
+          },
+          body: JSON.stringify({
+            action: 'uploadImage',
+            fileName: fileName || 'jci75_product',
+            mimeType: 'image/jpeg',
+            base64Data: base64DataUrl
+          })
+        });
+        const data = await res.json();
+        if (data && data.status === 'success' && data.imageUrl) {
+          return data.imageUrl;
+        }
+        return null;
+      } catch (err) {
+        console.error('上傳圖片至 Google 雲端硬碟失敗:', err);
+        return null;
+      }
+    }
+
+    function handleProductImageFile(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+
+      const prodNameInput = document.getElementById('edit-prod-name');
+      const customBaseName = (prodNameInput && prodNameInput.value.trim())
+        ? `${prodNameInput.value.trim()}_${Date.now()}`
+        : `jci75_${Date.now()}`;
+
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        const img = new Image();
+        img.onload = async function() {
+          const maxW = 1000;
+          let width = img.width;
+          let height = img.height;
+          if (width > maxW) {
+            height = Math.round((height * maxW) / width);
+            width = maxW;
+          }
+
+          const canvas = document.createElement('canvas');
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, width, height);
+
+          const compressedDataUrl = canvas.toDataURL('image/jpeg', 0.85);
+          updateEditorImagePreview(compressedDataUrl);
+
+          if (getGasWebhookUrl()) {
+            showToast('正在上傳圖片至 Google 雲端硬碟...');
+            const driveImageUrl = await uploadImageToGoogleDrive(compressedDataUrl, customBaseName);
+            if (driveImageUrl) {
+              document.getElementById('edit-prod-image-data').value = driveImageUrl;
+              document.getElementById('edit-prod-image-url').value = driveImageUrl;
+              updateEditorImagePreview(driveImageUrl);
+              showToast('圖片已存入 Google 雲端硬碟並取得連結！');
+              return;
+            }
+            showToast('雲端硬碟上傳未成功，已先改用本機壓縮預覽');
+          } else {
+            showToast('尚未設定 GAS 網址，已先以本機壓縮載入');
+          }
+
+          document.getElementById('edit-prod-image-data').value = compressedDataUrl;
+          document.getElementById('edit-prod-image-url').value = '';
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function handleProductImageUrlInput(urlVal) {
+      const trimmed = (urlVal || '').trim();
+      document.getElementById('edit-prod-image-data').value = trimmed;
+      document.getElementById('edit-prod-image-file').value = '';
+      updateEditorImagePreview(trimmed);
+    }
+
+    function clearProductImageInput() {
+      document.getElementById('edit-prod-image-data').value = '';
+      document.getElementById('edit-prod-image-url').value = '';
+      document.getElementById('edit-prod-image-file').value = '';
+      updateEditorImagePreview('');
+    }
+
     function openAdminProductEditor(productId = null) {
       const modal = document.getElementById('admin-product-modal');
+      const titleEl = document.getElementById('admin-prod-modal-title');
+      document.getElementById('edit-prod-file').value = '';
+
       if (productId) {
         const p = products.find(item => item.id === productId);
         if (!p) return;
-        document.getElementById('admin-prod-modal-title').textContent = '編輯紀念商品';
+        titleEl.textContent = `編輯商品：${p.name}`;
         document.getElementById('edit-prod-id').value = p.id;
         document.getElementById('edit-prod-name').value = p.name;
         document.getElementById('edit-prod-category').value = p.category;
         document.getElementById('edit-prod-price').value = p.price;
         document.getElementById('edit-prod-origprice').value = p.originalPrice || '';
         document.getElementById('edit-prod-threshold').value = p.threshold;
-        document.getElementById('edit-prod-basecount').value = p.baseCount;
-        document.getElementById('edit-prod-unit').value = p.unit;
-        document.getElementById('edit-prod-subtitle').value = p.subtitle;
-        document.getElementById('edit-prod-desc').value = p.description;
+        document.getElementById('edit-prod-basecount').value = p.baseCount || 0;
+        document.getElementById('edit-prod-unit').value = p.unit || '件';
+        document.getElementById('edit-prod-subtitle').value = p.subtitle || '';
+        document.getElementById('edit-prod-desc').value = p.description || '';
         document.getElementById('edit-prod-options').value = (p.options || []).join(', ');
+
+        const existingImg = p.imageUrl || '';
+        document.getElementById('edit-prod-image-data').value = existingImg;
+        document.getElementById('edit-prod-image-url').value = existingImg.startsWith('http') ? existingImg : '';
+        updateEditorImagePreview(existingImg);
       } else {
-        document.getElementById('admin-prod-modal-title').textContent = '新增紀念商品';
+        titleEl.textContent = '新增紀念商品';
         document.getElementById('edit-prod-id').value = '';
         document.getElementById('edit-prod-name').value = '';
         document.getElementById('edit-prod-category').value = '紀念收藏';
@@ -2944,7 +3097,9 @@ function doGet(e) {
         document.getElementById('edit-prod-subtitle').value = '';
         document.getElementById('edit-prod-desc').value = '';
         document.getElementById('edit-prod-options').value = '';
+        clearProductImageInput();
       }
+
       modal.classList.remove('hidden');
     }
 
@@ -2955,46 +3110,52 @@ function doGet(e) {
     function saveAdminProduct(e) {
       e.preventDefault();
       const id = document.getElementById('edit-prod-id').value;
-      const optRaw = document.getElementById('edit-prod-options').value.trim();
-      const options = optRaw ? optRaw.split(',').map(s => s.trim()).filter(Boolean) : ['標準規格'];
-
-      const payload = {
-        name: document.getElementById('edit-prod-name').value.trim(),
-        category: document.getElementById('edit-prod-category').value,
-        price: Number(document.getElementById('edit-prod-price').value),
-        originalPrice: Number(document.getElementById('edit-prod-origprice').value) || null,
-        threshold: Number(document.getElementById('edit-prod-threshold').value),
-        baseCount: Number(document.getElementById('edit-prod-basecount').value),
-        unit: document.getElementById('edit-prod-unit').value.trim() || '件',
-        subtitle: document.getElementById('edit-prod-subtitle').value.trim(),
-        description: document.getElementById('edit-prod-desc').value.trim(),
-        options
-      };
+      const name = document.getElementById('edit-prod-name').value.trim();
+      const category = document.getElementById('edit-prod-category').value;
+      const price = Number(document.getElementById('edit-prod-price').value) || 0;
+      const origRaw = document.getElementById('edit-prod-origprice').value;
+      const originalPrice = origRaw ? Number(origRaw) : null;
+      const threshold = Number(document.getElementById('edit-prod-threshold').value) || 100;
+      const baseCount = Number(document.getElementById('edit-prod-basecount').value) || 0;
+      const unit = document.getElementById('edit-prod-unit').value.trim() || '件';
+      const subtitle = document.getElementById('edit-prod-subtitle').value.trim();
+      const description = document.getElementById('edit-prod-desc').value.trim();
+      const optStr = document.getElementById('edit-prod-options').value.trim();
+      const options = optStr ? optStr.split(',').map(s => s.trim()).filter(Boolean) : ['標準規格'];
+      const imageUrl = document.getElementById('edit-prod-image-data').value.trim();
 
       if (id) {
-        const idx = products.findIndex(p => p.id === id);
+        const idx = products.findIndex(item => item.id === id);
         if (idx !== -1) {
-          products[idx] = { ...products[idx], ...payload };
+          products[idx] = {
+            ...products[idx],
+            name, category, price, originalPrice, threshold, baseCount,
+            unit, subtitle, description, options, imageUrl
+          };
         }
-        showToast(`已更新商品「${payload.name}」`);
+        showToast(`已更新商品「${name}」！`);
       } else {
         products.push({
           id: 'p_' + Date.now(),
-          ...payload,
+          name, category, price, originalPrice, threshold, baseCount,
+          unit, subtitle, description, options, imageUrl,
           badge: '新品上架',
           visualType: 'totebag',
-          specs: [payload.subtitle],
+          specs: [subtitle],
           isActive: true
         });
-        showToast(`已新增商品「${payload.name}」並同步至前台`);
+        showToast(`已成功上架新商品「${name}」！`);
       }
 
-      saveProducts();
-      closeAdminProductEditor();
-      renderAdminDashboard();
-      renderProducts();
+      try {
+        saveProducts();
+        closeAdminProductEditor();
+        renderProducts();
+        renderAdminDashboard();
+      } catch (err) {
+        alert('儲存失敗：瀏覽器本機儲存空間已滿，建議改用「外部圖片網址」貼上圖片連結。');
+      }
     }
-
     function exportOrdersCSV() {
       if (orders.length === 0) {
         showToast('目前尚無訂單可匯出');
