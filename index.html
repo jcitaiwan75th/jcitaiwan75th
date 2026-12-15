@@ -94,6 +94,8 @@
     }
   </style>
   
+  <!-- LINE LIFF SDK -->
+  <script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
 </head>
 <body class="min-h-screen flex flex-col selection:bg-jci-gold selection:text-jci-navy">
 
@@ -1158,12 +1160,32 @@
       return getProductArtworkSVG(product ? product.visualType : 'totebag');
     }
 
-    // ==================== 0. GOOGLE SHEETS WEBHOOK DEFAULT CONFIG ====================
-    // 若您已部署完成 Google Apps Script，可直接將 /exec 網址貼入下方引號中作為全站預設值
-    const DEFAULT_GAS_WEBHOOK_URL = "";
+    // ==================== 0. GOOGLE SHEETS WEBHOOK & LIFF DEFAULT CONFIG ====================
+    // 部署完成 Code.gs 後，請將產生的 /exec 網址貼入下方引號中（這樣所有訪客打開網頁才會自動同步圖片與拼團進度）
+    const DEFAULT_GAS_WEBHOOK_URL = "https://script.google.com/macros/s/AKfycbzjUk_0qaolYOwt5_RVUdOuFfn9gtkEtwQz5O078v81CxZn0chXLEnqj1AOfNjiyzyAEQ/exec";
+    // （選填）若使用 LINE LIFF 入口，請將 LIFF ID 貼入下方引號中
+    const DEFAULT_LIFF_ID = "";
 
-    const GAS_APPS_SCRIPT_TEMPLATE = `// 可選：指定要把商品圖片存進哪個 Google 雲端硬碟資料夾 ID；留空則會自動建立「JCI75_商品圖片」資料夾
-var PRODUCT_IMAGE_FOLDER_ID = "";
+    let currentLineUserId = "";
+    let cloudLiveCounts = null;
+
+    const GAS_APPS_SCRIPT_TEMPLATE = `// ==================== JCI TAIWAN 第75屆紀念商品 雲端資料庫 + LINE@ 推播 ====================
+// 1. 商品圖片與主視覺橫幅上傳的 Google 雲端硬碟資料夾 ID（已為您填入）
+var PRODUCT_IMAGE_FOLDER_ID = "10SZMPx8Pik2d2Qmey3qaPHmgLy3SNGCW";
+
+// 2. 訂單與商品設定的 Google 試算表 ID（已為您填入）
+var SPREADSHEET_ID = "1ZKj3_x75VXPNRKmv3ESvDBQIzVsDXQLk56Hp41muNMo";
+
+// 3. （選填）LINE Developers Messaging API 的 Channel access token (long-lived)
+//    若尚未串接 LINE@ 推播可先留空，不影響圖片上傳與拼團進度同步
+var LINE_CHANNEL_ACCESS_TOKEN = "";
+
+function getSpreadsheet_() {
+  if (SPREADSHEET_ID && SPREADSHEET_ID.trim() !== "") {
+    return SpreadsheetApp.openById(SPREADSHEET_ID.trim());
+  }
+  return SpreadsheetApp.getActiveSpreadsheet();
+}
 
 function getOrCreateImageFolder_() {
   if (PRODUCT_IMAGE_FOLDER_ID && PRODUCT_IMAGE_FOLDER_ID.trim() !== "") {
@@ -1177,11 +1199,95 @@ function getOrCreateImageFolder_() {
   return DriveApp.createFolder(folderName);
 }
 
+function getOrCreateSheet_(name) {
+  var ss = getSpreadsheet_();
+  var sheet = ss.getSheetByName(name);
+  if (!sheet) {
+    sheet = ss.insertSheet(name);
+  }
+  return sheet;
+}
+
+function sendLinePushMessage_(userId, text) {
+  if (!LINE_CHANNEL_ACCESS_TOKEN || !userId || String(userId).trim() === "") {
+    return false;
+  }
+  try {
+    var url = "https://api.line.me/v2/bot/message/push";
+    var payload = {
+      to: String(userId).trim(),
+      messages: [{ type: "text", text: text }]
+    };
+    var options = {
+      method: "post",
+      contentType: "application/json",
+      headers: {
+        Authorization: "Bearer " + LINE_CHANNEL_ACCESS_TOKEN.trim()
+      },
+      payload: JSON.stringify(payload),
+      muteHttpExceptions: true
+    };
+    var res = UrlFetchApp.fetch(url, options);
+    return res.getResponseCode() === 200;
+  } catch (err) {
+    return false;
+  }
+}
+
+function writeConfigKey_(sheet, key, valueStr) {
+  var str = String(valueStr || "");
+  var chunkSize = 45000;
+  var chunks = [];
+  for (var i = 0; i < str.length; i += chunkSize) {
+    chunks.push(str.substring(i, i + chunkSize));
+  }
+  if (chunks.length === 0) chunks.push("");
+
+  var rows = sheet.getLastRow() > 0 ? sheet.getDataRange().getValues() : [];
+  var targetRow = -1;
+  for (var r = 0; r < rows.length; r++) {
+    if (String(rows[r][0]) === key) {
+      targetRow = r + 1;
+      break;
+    }
+  }
+  if (targetRow === -1) {
+    targetRow = sheet.getLastRow() + 1;
+  } else {
+    var lastCol = sheet.getLastColumn();
+    if (lastCol > 1) {
+      sheet.getRange(targetRow, 2, 1, lastCol - 1).clearContent();
+    }
+  }
+  sheet.getRange(targetRow, 1).setValue(key);
+  for (var c = 0; c < chunks.length; c++) {
+    sheet.getRange(targetRow, c + 2).setValue(chunks[c]);
+  }
+}
+
+function readConfigMap_(sheet) {
+  var result = {};
+  if (!sheet || sheet.getLastRow() === 0) return result;
+  var rows = sheet.getDataRange().getValues();
+  for (var r = 0; r < rows.length; r++) {
+    var key = String(rows[r][0] || "").trim();
+    if (!key) continue;
+    var combined = "";
+    for (var c = 1; c < rows[r].length; c++) {
+      if (rows[r][c] !== "" && rows[r][c] !== null && rows[r][c] !== undefined) {
+        combined += String(rows[r][c]);
+      }
+    }
+    result[key] = combined;
+  }
+  return result;
+}
+
 function doPost(e) {
   try {
     var data = JSON.parse(e.postData.contents);
 
-    // 0. 上傳商品圖片至 Google 雲端硬碟
+    // 0. 上傳商品圖片或主視覺橫幅至指定的 Google 雲端硬碟資料夾
     if (data.action === "uploadImage") {
       if (!data.base64Data) {
         return ContentService
@@ -1223,30 +1329,63 @@ function doPost(e) {
         .setMimeType(ContentService.MimeType.JSON);
     }
 
-    var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName("Orders");
-    if (!sheet) {
-      sheet = SpreadsheetApp.getActiveSpreadsheet().insertSheet("Orders");
+    // 1. 儲存全站商品清單、價格、圖片與主視覺橫幅設定至 Config 工作表
+    if (data.action === "saveConfig") {
+      var configSheet = getOrCreateSheet_("Config");
+      if (Array.isArray(data.products)) {
+        writeConfigKey_(configSheet, "products", JSON.stringify(data.products));
+      }
+      if (typeof data.heroDesktop === "string") {
+        writeConfigKey_(configSheet, "heroDesktop", data.heroDesktop);
+      }
+      if (typeof data.heroMobile === "string") {
+        writeConfigKey_(configSheet, "heroMobile", data.heroMobile);
+      }
+      return ContentService
+        .createTextOutput(JSON.stringify({ status: "success", action: "saveConfig" }))
+        .setMimeType(ContentService.MimeType.JSON);
     }
 
+    var sheet = getOrCreateSheet_("Orders");
     if (sheet.getLastRow() === 0) {
       sheet.appendRow([
         "建立時間", "訂單編號", "訂購人姓名", "所屬分會", "聯絡電話",
         "LINE_ID", "取貨方式", "寄送地址/自取區",
         "商品名稱", "規格/尺寸", "數量", "單價", "小計",
-        "滿額贈品", "訂單應付總額", "對帳狀態", "備註"
+        "滿額贈品", "訂單應付總額", "對帳狀態", "備註", "商品ID", "LINE_UID"
       ]);
     }
 
-    // 1. 後台更新對帳狀態：同步更新該「訂單編號」底下的所有列
+    // 2. 後台更新對帳狀態：同步更新該訂單所有列，並推播 LINE@ 通知
     if (data.action === "updateStatus" && data.orderId) {
       var values = sheet.getDataRange().getValues();
       var updated = false;
+      var lineUid = "";
+      var customerName = "";
+      var totalAmount = 0;
+
       for (var i = 1; i < values.length; i++) {
         if (String(values[i][1]) === String(data.orderId)) {
           sheet.getRange(i + 1, 16).setValue(data.status || "待對帳確認");
+          if (!lineUid && values[i][18]) lineUid = String(values[i][18]).trim();
+          if (!customerName && values[i][2]) customerName = String(values[i][2]);
+          if (!totalAmount && values[i][14]) totalAmount = values[i][14];
           updated = true;
         }
       }
+
+      if (updated && lineUid) {
+        var msg = "【JCI TAIWAN 第75屆紀念商品｜訂單狀態更新】\\n" +
+          customerName + " 您好，您的預購訂單狀態已更新：\\n" +
+          "━━━━━━━━━━━━━━\\n" +
+          "訂單編號：" + data.orderId + "\\n" +
+          "最新狀態：" + (data.status || "") + "\\n" +
+          "應付總額：NT$" + Number(totalAmount || 0).toLocaleString() + "\\n" +
+          "━━━━━━━━━━━━━━\\n" +
+          "感謝您對第75屆紀念商品的支持！";
+        sendLinePushMessage_(lineUid, msg);
+      }
+
       return ContentService
         .createTextOutput(JSON.stringify({
           status: updated ? "success" : "not_found",
@@ -1256,7 +1395,7 @@ function doPost(e) {
         .setMimeType(ContentService.MimeType.JSON);
     }
 
-    // 2. 解析商品明細陣列（同商品不同尺寸在陣列中已是獨立項目）
+    // 3. 建立新預購訂單
     var items = [];
     try {
       items = JSON.parse(data.itemsJson || "[]");
@@ -1267,6 +1406,7 @@ function doPost(e) {
     var hasOtherItem = items.some(function(it) { return it.productId !== "p10"; });
     var rowsToAppend = [];
     var productSum = 0;
+    var lineUserId = String(data.lineUserId || "").trim();
 
     items.forEach(function(item) {
       var qty = Number(item.qty) || 1;
@@ -1294,11 +1434,13 @@ function doPost(e) {
         data.giftsSummary || "無",
         data.totalAmount || 0,
         data.status || "待對帳確認",
-        data.memo || ""
+        data.memo || "",
+        item.productId || "",
+        lineUserId
       ]);
     });
 
-    // 3. 若有運費，運費獨立寫入一列
+    // 若有運費，運費獨立寫入一列
     var totalAmount = Number(data.totalAmount) || 0;
     var shippingFee = totalAmount - productSum;
     if (shippingFee > 0 || String(data.deliveryMethod).indexOf("郵寄") !== -1) {
@@ -1320,13 +1462,30 @@ function doPost(e) {
         data.giftsSummary || "無",
         totalAmount,
         data.status || "待對帳確認",
-        data.memo || ""
+        data.memo || "",
+        "shipping",
+        lineUserId
       ]);
     }
 
     if (rowsToAppend.length > 0) {
       var startRow = sheet.getLastRow() + 1;
-      sheet.getRange(startRow, 1, rowsToAppend.length, 17).setValues(rowsToAppend);
+      sheet.getRange(startRow, 1, rowsToAppend.length, 19).setValues(rowsToAppend);
+    }
+
+    // 新訂單建立成功後，若有綁定 LINE userId 則自動發送預購確認通知
+    if (lineUserId && String(data.orderId || "").indexOf("TEST-") !== 0) {
+      var confirmMsg = "【JCI TAIWAN 第75屆紀念商品｜預購登記成功】\\n" +
+        (data.name || "") + " 您好，我們已收到您的預購登記！\\n" +
+        "━━━━━━━━━━━━━━\\n" +
+        "訂單編號：" + (data.orderId || "") + "\\n" +
+        "預購品項：" + (data.itemsSummary || "") + "\\n" +
+        "取貨方式：" + (data.address || data.deliveryMethod || "") + "\\n" +
+        "應付總額：NT$" + totalAmount.toLocaleString() + "\\n" +
+        "目前狀態：" + (data.status || "待對帳確認") + "\\n" +
+        "━━━━━━━━━━━━━━\\n" +
+        "後續對帳與出貨狀態更新時，系統將透過本官方帳號通知您。";
+      sendLinePushMessage_(lineUserId, confirmMsg);
     }
 
     return ContentService
@@ -1340,14 +1499,8 @@ function doPost(e) {
   }
 }
 
-function doGet(e) {
-  var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName("Orders");
-  if (!sheet || sheet.getLastRow() <= 1) {
-    return ContentService
-      .createTextOutput(JSON.stringify([]))
-      .setMimeType(ContentService.MimeType.JSON);
-  }
-
+function buildGroupedOrders_(sheet) {
+  if (!sheet || sheet.getLastRow() <= 1) return [];
   var rows = sheet.getDataRange().getValues();
   var grouped = {};
   var orderList = [];
@@ -1363,7 +1516,7 @@ function doGet(e) {
         "訂單編號": oid,
         "訂購人姓名": r[2],
         "所屬分會": r[3],
-        "聯絡電話": r[4],
+        "聯絡電話": String(r[4] || "").replace(/^'/, ""),
         "LINE_ID": r[5],
         "取貨方式": r[6],
         "寄送地址/自取區": r[7],
@@ -1373,6 +1526,7 @@ function doGet(e) {
         "應付總額": r[14],
         "對帳狀態": r[15],
         "備註": r[16],
+        "LINE_UID": r[18] || "",
         _items: []
       };
       orderList.push(grouped[oid]);
@@ -1381,7 +1535,7 @@ function doGet(e) {
     var itemName = String(r[8] || "");
     if (itemName && itemName !== "郵寄運費") {
       grouped[oid]._items.push({
-        productId: "sheet_item",
+        productId: String(r[17] || "sheet_item"),
         name: itemName,
         option: String(r[9] || ""),
         qty: Number(r[10]) || 1,
@@ -1398,6 +1552,79 @@ function doGet(e) {
     delete o._items;
   });
 
+  return orderList;
+}
+
+function doGet(e) {
+  var action = (e && e.parameter && e.parameter.action) ? String(e.parameter.action) : "";
+
+  // A. 前台載入公開資料（最新商品圖/價格、主視覺橫幅、各商品即時成團數量，不含個資）
+  if (action === "getPublicData") {
+    var ss = getSpreadsheet_();
+    var configSheet = ss.getSheetByName("Config");
+    var cfg = readConfigMap_(configSheet);
+    var parsedProducts = [];
+    try {
+      if (cfg.products) parsedProducts = JSON.parse(cfg.products);
+    } catch (err) {
+      parsedProducts = [];
+    }
+
+    var liveCounts = {};
+    var orderSheet = ss.getSheetByName("Orders");
+    if (orderSheet && orderSheet.getLastRow() > 1) {
+      var rows = orderSheet.getDataRange().getValues();
+      for (var i = 1; i < rows.length; i++) {
+        var oid = String(rows[i][1] || "").trim();
+        var itemName = String(rows[i][8] || "").trim();
+        var qty = Number(rows[i][10]) || 0;
+        var status = String(rows[i][15] || "").trim();
+        var pid = String(rows[i][17] || "").trim();
+
+        if (!oid || oid.indexOf("TEST-") === 0 || status === "已取消" || status === "測試紀錄" || itemName === "郵寄運費") {
+          continue;
+        }
+        if (pid) {
+          liveCounts[pid] = (liveCounts[pid] || 0) + qty;
+        }
+        if (itemName) {
+          liveCounts["name:" + itemName] = (liveCounts["name:" + itemName] || 0) + qty;
+        }
+      }
+    }
+
+    return ContentService
+      .createTextOutput(JSON.stringify({
+        status: "success",
+        products: parsedProducts,
+        heroDesktop: cfg.heroDesktop || "",
+        heroMobile: cfg.heroMobile || "",
+        liveCounts: liveCounts
+      }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+
+  // B. 前台會員依手機號碼或訂單編號查詢自己的訂單
+  if (action === "lookupOrder") {
+    var q = (e && e.parameter && e.parameter.q) ? String(e.parameter.q).trim().toLowerCase() : "";
+    if (!q) {
+      return ContentService.createTextOutput(JSON.stringify([])).setMimeType(ContentService.MimeType.JSON);
+    }
+    var sheet = getSpreadsheet_().getSheetByName("Orders");
+    var allOrders = buildGroupedOrders_(sheet);
+    var matched = allOrders.filter(function(o) {
+      var phone = String(o["聯絡電話"] || "").toLowerCase();
+      var oid = String(o["訂單編號"] || "").toLowerCase();
+      return oid.indexOf("test-") !== 0 && (phone.indexOf(q) !== -1 || oid.indexOf(q) !== -1);
+    });
+    return ContentService
+      .createTextOutput(JSON.stringify(matched))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+
+  // C. 後台同步全部訂單
+  var sheet = getSpreadsheet_().getSheetByName("Orders");
+  var orderList = buildGroupedOrders_(sheet);
   return ContentService
     .createTextOutput(JSON.stringify(orderList))
     .setMimeType(ContentService.MimeType.JSON);
@@ -1799,6 +2026,80 @@ function doGet(e) {
       updateCartUI();
       updateAdminAuthUI();
       updateGsheetStatusUI();
+      initLiff();
+      loadPublicDataFromCloud();
+    }
+
+    // 自動初始化 LIFF 並取得 userId（一般瀏覽器開啟也不會報錯）
+    async function initLiff() {
+      if (!DEFAULT_LIFF_ID || typeof liff === 'undefined') return;
+      try {
+        await liff.init({ liffId: DEFAULT_LIFF_ID });
+        if (liff.isLoggedIn()) {
+          const profile = await liff.getProfile();
+          currentLineUserId = profile.userId || "";
+        }
+      } catch (err) {
+        console.warn('LIFF 初始化略過（可能非 LINE 環境開啟）:', err);
+      }
+    }
+
+    // 所有訪客開頁時，自動從 Google Sheet 抓取最新商品圖片/價格、主視覺橫幅與即時成團數量
+    async function loadPublicDataFromCloud() {
+      const webhookUrl = getGasWebhookUrl();
+      if (!webhookUrl) return;
+      try {
+        const res = await fetch(`${webhookUrl}?action=getPublicData&t=${Date.now()}`);
+        const data = await res.json();
+        if (data && data.status === 'success') {
+          if (Array.isArray(data.products) && data.products.length > 0) {
+            products = data.products;
+            saveProducts();
+          }
+          if (typeof data.heroDesktop === 'string') {
+            localStorage.setItem(STORAGE_KEYS.HERO_DESKTOP, data.heroDesktop);
+          }
+          if (typeof data.heroMobile === 'string') {
+            localStorage.setItem(STORAGE_KEYS.HERO_MOBILE, data.heroMobile);
+          }
+          if (data.liveCounts && typeof data.liveCounts === 'object') {
+            cloudLiveCounts = data.liveCounts;
+          }
+          applyHeroBanners();
+          renderProducts();
+          if (currentAdmin) renderAdminDashboard();
+        }
+      } catch (err) {
+        console.error('從雲端載入設定失敗:', err);
+      }
+    }
+
+    // 管理員修改商品、圖片或主視覺橫幅後，自動同步寫回 Google Sheet 的 Config 工作表
+    async function pushConfigToCloud(silent = false) {
+      const webhookUrl = getGasWebhookUrl();
+      if (!webhookUrl) return false;
+      try {
+        const res = await fetch(webhookUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            action: 'saveConfig',
+            products: products,
+            heroDesktop: localStorage.getItem(STORAGE_KEYS.HERO_DESKTOP) || '',
+            heroMobile: localStorage.getItem(STORAGE_KEYS.HERO_MOBILE) || ''
+          })
+        });
+        const data = await res.json();
+        const ok = data && data.status === 'success';
+        if (!silent) {
+          showToast(ok ? '已同步更新至雲端，所有訪客皆可看到最新畫面！' : '雲端設定同步未成功，請確認 GAS 權限');
+        }
+        return ok;
+      } catch (err) {
+        console.error('同步設定至雲端失敗:', err);
+        if (!silent) showToast('雲端同步失敗，請檢查網路或 GAS 網址');
+        return false;
+      }
     }
 
     function saveProducts() {
@@ -1906,6 +2207,7 @@ function doGet(e) {
           try {
             localStorage.setItem(storageKey, finalUrl);
             applyHeroBanners();
+            await pushConfigToCloud();
           } catch (err) {
             showToast('本機儲存空間不足，建議改用外部圖片網址貼上');
           }
@@ -1928,6 +2230,7 @@ function doGet(e) {
       }
       localStorage.setItem(storageKey, url);
       applyHeroBanners();
+      pushConfigToCloud();
       showToast(`已更新${labelText}主視覺橫幅！`);
     }
 
@@ -1940,6 +2243,7 @@ function doGet(e) {
       localStorage.removeItem(storageKey);
       if (fileEl) fileEl.value = '';
       applyHeroBanners();
+      pushConfigToCloud();
       showToast(`已清除${labelText}橫幅圖檔`);
     }
 
@@ -1951,6 +2255,7 @@ function doGet(e) {
       if (dFile) dFile.value = '';
       if (mFile) mFile.value = '';
       applyHeroBanners();
+      pushConfigToCloud();
       showToast('已清除全部橫幅圖檔，恢復預設 Hero 區塊');
     }
 
@@ -1991,7 +2296,8 @@ function doGet(e) {
       }
       localStorage.setItem(STORAGE_KEYS.GAS_URL, url);
       updateGsheetStatusUI();
-      showToast(url ? '已儲存 Google Sheets Webhook 網址！' : '已清除 Webhook 網址設定');
+      if (url) loadPublicDataFromCloud();
+      showToast(url ? '已儲存 Google Sheets Webhook 網址並開始同步資料！' : '已清除 Webhook 網址設定');
     }
 
     function clearGasWebhookConfig() {
@@ -2039,6 +2345,7 @@ function doGet(e) {
         chapter: orderObj.chapter,
         phone: orderObj.phone,
         lineId: orderObj.lineId || '',
+        lineUserId: orderObj.lineUserId || '',
         deliveryMethod: orderObj.deliveryMethod === 'pickup' ? '分區自取' : '郵寄配送',
         address: locationText,
         itemsSummary: orderObj.items.map(i => `${i.name}(${i.option}) x${i.qty}`).join(' / '),
@@ -2420,12 +2727,18 @@ function doGet(e) {
 
     // ==================== 4. HELPERS: LIVE COUNTS & PROMO CALCULATIONS ====================
     function getProductLiveCount(product) {
+      if (cloudLiveCounts && typeof cloudLiveCounts === 'object') {
+        const byId = cloudLiveCounts[product.id];
+        const byName = cloudLiveCounts['name:' + product.name];
+        const cloudQty = (typeof byId === 'number') ? byId : ((typeof byName === 'number') ? byName : 0);
+        return (Number(product.baseCount) || 0) + cloudQty;
+      }
       let orderedQty = 0;
       orders.forEach(o => {
         if (o.status !== '已取消') {
           o.items.forEach(item => {
-            if (item.productId === product.id) {
-              orderedQty += item.qty;
+            if (item.productId === product.id || item.name === product.name) {
+              orderedQty += Number(item.qty) || 0;
             }
           });
         }
@@ -3108,9 +3421,25 @@ function doGet(e) {
         shippingFee: totals.shippingFee,
         totalAmount: totals.finalTotal,
         freeGifts: combinedGifts,
+        lineUserId: currentLineUserId || '',
         status: '待對帳確認',
         synced: false
       };
+
+      // 儲存至本機訂單清單並即時更新進度條顯示
+      orders.unshift(newOrder);
+      saveOrders();
+      if (cloudLiveCounts && typeof cloudLiveCounts === 'object') {
+        newOrder.items.forEach(it => {
+          const q = Number(it.qty) || 0;
+          if (it.productId) {
+            cloudLiveCounts[it.productId] = (cloudLiveCounts[it.productId] || 0) + q;
+          }
+          if (it.name) {
+            cloudLiveCounts['name:' + it.name] = (cloudLiveCounts['name:' + it.name] || 0) + q;
+          }
+        });
+      }
 
       // Clear Cart
       cart = [];
@@ -3177,20 +3506,64 @@ function doGet(e) {
             statusEl.className = ok ? 'font-bold text-emerald-600' : 'font-bold text-rose-600';
             statusEl.textContent = ok ? '✓ 已同步回傳至 Google Sheet' : '⚠ 雲端同步失敗（本機已保留，後台可補傳）';
           }
+          if (ok) loadPublicDataFromCloud();
           if (currentAdmin) renderAdminOrders();
         });
       }
     }
 
     // ==================== 8. ORDER LOOKUP (PUBLIC) ====================
-    function handleOrderLookup(e) {
+    async function handleOrderLookup(e) {
       e.preventDefault();
-      const q = document.getElementById('lookup-query').value.trim().toLowerCase();
+      const qRaw = document.getElementById('lookup-query').value.trim();
+      const q = qRaw.toLowerCase();
       const resultsBox = document.getElementById('lookup-results');
 
-      const matched = orders.filter(o =>
-        o.phone.toLowerCase().includes(q) || o.orderId.toLowerCase().includes(q)
-      );
+      let matched = [];
+      const webhookUrl = getGasWebhookUrl();
+
+      if (webhookUrl) {
+        resultsBox.innerHTML = `<div class="text-center py-8 text-slate-500 font-bold text-sm bg-slate-50 rounded-2xl border border-slate-200">⏳ 正在從雲端查詢您的預購訂單...</div>`;
+        try {
+          const res = await fetch(`${webhookUrl}?action=lookupOrder&q=${encodeURIComponent(qRaw)}&t=${Date.now()}`);
+          const rows = await res.json();
+          if (Array.isArray(rows)) {
+            matched = rows.map(r => {
+              let parsedItems = [];
+              try {
+                if (r['結構化明細JSON']) parsedItems = JSON.parse(r['結構化明細JSON']);
+              } catch (err) {
+                parsedItems = [];
+              }
+              const addrStr = String(r['寄送地址/自取區'] || '');
+              const isPickup = String(r['取貨方式'] || '').includes('自取');
+              return {
+                orderId: String(r['訂單編號'] || ''),
+                createdAt: String(r['建立時間'] || ''),
+                customerName: String(r['訂購人姓名'] || ''),
+                chapter: String(r['所屬分會'] || ''),
+                phone: String(r['聯絡電話'] || ''),
+                deliveryMethod: isPickup ? 'pickup' : 'mail',
+                region: isPickup ? addrStr.replace(/^分區自取\s*\(|\)$/g, '') : '',
+                address: !isPickup ? addrStr.replace(/^郵寄\s*\(|\)$/g, '') : '',
+                items: parsedItems,
+                freeGifts: (r['滿額贈品'] && r['滿額贈品'] !== '無') ? String(r['滿額贈品']).split('、') : [],
+                shippingFee: isPickup ? 0 : 120,
+                totalAmount: Number(r['應付總額']) || 0,
+                status: String(r['對帳狀態'] || '待對帳確認')
+              };
+            });
+          }
+        } catch (err) {
+          console.error('雲端查詢訂單失敗，改查本機紀錄:', err);
+        }
+      }
+
+      if (matched.length === 0) {
+        matched = orders.filter(o =>
+          o.phone.toLowerCase().includes(q) || o.orderId.toLowerCase().includes(q)
+        );
+      }
 
       if (matched.length === 0) {
         resultsBox.innerHTML = `
@@ -3441,6 +3814,7 @@ function doGet(e) {
           target.synced = true;
           saveOrders();
           renderAdminOrders();
+          loadPublicDataFromCloud();
           showToast(`訂單 ${orderId} 狀態已同步更新至 Google Sheet！`);
         } else {
           showToast(`本機狀態已更新，但 Google Sheet 狀態同步失敗`);
@@ -3479,6 +3853,7 @@ function doGet(e) {
       if (!p) return;
       p.isActive = (p.isActive === false) ? true : false;
       saveProducts();
+      pushConfigToCloud(true);
       renderAdminProducts();
       renderProducts();
       showToast(`已切換「${p.name}」上下架狀態`);
@@ -3489,6 +3864,7 @@ function doGet(e) {
       if (idx === -1) return;
       const removed = products.splice(idx, 1)[0];
       saveProducts();
+      pushConfigToCloud(true);
       renderAdminDashboard();
       renderProducts();
       showToast(`已刪除商品「${removed.name}」`);
@@ -3744,6 +4120,7 @@ async function uploadImageToGoogleDrive(base64Data, fileName) {
 
       try {
         saveProducts();
+        pushConfigToCloud();
         closeAdminProductEditor();
         renderProducts();
         renderAdminDashboard();
