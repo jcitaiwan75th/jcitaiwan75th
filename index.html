@@ -1169,466 +1169,9 @@
     let currentLineUserId = "";
     let cloudLiveCounts = null;
 
-    const GAS_APPS_SCRIPT_TEMPLATE = `// ==================== JCI TAIWAN 第75屆紀念商品 雲端資料庫 + LINE@ 推播 ====================
-// 1. 商品圖片與主視覺橫幅上傳的 Google 雲端硬碟資料夾 ID（已為您填入）
-var PRODUCT_IMAGE_FOLDER_ID = "10SZMPx8Pik2d2Qmey3qaPHmgLy3SNGCW";
-
-// 2. 訂單與商品設定的 Google 試算表 ID（已為您填入）
-var SPREADSHEET_ID = "1ZKj3_x75VXPNRKmv3ESvDBQIzVsDXQLk56Hp41muNMo";
-
-// 3. （選填）LINE Developers Messaging API 的 Channel access token (long-lived)
-//    若尚未串接 LINE@ 推播可先留空，不影響圖片上傳與拼團進度同步
-var LINE_CHANNEL_ACCESS_TOKEN = "";
-
-function getSpreadsheet_() {
-  if (SPREADSHEET_ID && SPREADSHEET_ID.trim() !== "") {
-    return SpreadsheetApp.openById(SPREADSHEET_ID.trim());
-  }
-  return SpreadsheetApp.getActiveSpreadsheet();
-}
-
-function getOrCreateImageFolder_() {
-  if (PRODUCT_IMAGE_FOLDER_ID && PRODUCT_IMAGE_FOLDER_ID.trim() !== "") {
-    return DriveApp.getFolderById(PRODUCT_IMAGE_FOLDER_ID.trim());
-  }
-  var folderName = "JCI75_商品圖片";
-  var folders = DriveApp.getFoldersByName(folderName);
-  if (folders.hasNext()) {
-    return folders.next();
-  }
-  return DriveApp.createFolder(folderName);
-}
-
-function getOrCreateSheet_(name) {
-  var ss = getSpreadsheet_();
-  var sheet = ss.getSheetByName(name);
-  if (!sheet) {
-    sheet = ss.insertSheet(name);
-  }
-  return sheet;
-}
-
-function sendLinePushMessage_(userId, text) {
-  if (!LINE_CHANNEL_ACCESS_TOKEN || !userId || String(userId).trim() === "") {
-    return false;
-  }
-  try {
-    var url = "https://api.line.me/v2/bot/message/push";
-    var payload = {
-      to: String(userId).trim(),
-      messages: [{ type: "text", text: text }]
-    };
-    var options = {
-      method: "post",
-      contentType: "application/json",
-      headers: {
-        Authorization: "Bearer " + LINE_CHANNEL_ACCESS_TOKEN.trim()
-      },
-      payload: JSON.stringify(payload),
-      muteHttpExceptions: true
-    };
-    var res = UrlFetchApp.fetch(url, options);
-    return res.getResponseCode() === 200;
-  } catch (err) {
-    return false;
-  }
-}
-
-function writeConfigKey_(sheet, key, valueStr) {
-  var str = String(valueStr || "");
-  var chunkSize = 45000;
-  var chunks = [];
-  for (var i = 0; i < str.length; i += chunkSize) {
-    chunks.push(str.substring(i, i + chunkSize));
-  }
-  if (chunks.length === 0) chunks.push("");
-
-  var rows = sheet.getLastRow() > 0 ? sheet.getDataRange().getValues() : [];
-  var targetRow = -1;
-  for (var r = 0; r < rows.length; r++) {
-    if (String(rows[r][0]) === key) {
-      targetRow = r + 1;
-      break;
-    }
-  }
-  if (targetRow === -1) {
-    targetRow = sheet.getLastRow() + 1;
-  } else {
-    var lastCol = sheet.getLastColumn();
-    if (lastCol > 1) {
-      sheet.getRange(targetRow, 2, 1, lastCol - 1).clearContent();
-    }
-  }
-  sheet.getRange(targetRow, 1).setValue(key);
-  for (var c = 0; c < chunks.length; c++) {
-    sheet.getRange(targetRow, c + 2).setValue(chunks[c]);
-  }
-}
-
-function readConfigMap_(sheet) {
-  var result = {};
-  if (!sheet || sheet.getLastRow() === 0) return result;
-  var rows = sheet.getDataRange().getValues();
-  for (var r = 0; r < rows.length; r++) {
-    var key = String(rows[r][0] || "").trim();
-    if (!key) continue;
-    var combined = "";
-    for (var c = 1; c < rows[r].length; c++) {
-      if (rows[r][c] !== "" && rows[r][c] !== null && rows[r][c] !== undefined) {
-        combined += String(rows[r][c]);
-      }
-    }
-    result[key] = combined;
-  }
-  return result;
-}
-
-function doPost(e) {
-  try {
-    var data = JSON.parse(e.postData.contents);
-
-    // 0. 上傳商品圖片或主視覺橫幅至指定的 Google 雲端硬碟資料夾
-    if (data.action === "uploadImage") {
-      if (!data.base64Data) {
-        return ContentService
-          .createTextOutput(JSON.stringify({ status: "error", message: "缺少圖片資料" }))
-          .setMimeType(ContentService.MimeType.JSON);
-      }
-
-      var base64Clean = String(data.base64Data);
-      var detectedMime = data.mimeType || "image/jpeg";
-      var matches = base64Clean.match(/^data:([^;]+);base64,(.+)$/);
-      if (matches) {
-        detectedMime = matches[1];
-        base64Clean = matches[2];
-      }
-
-      var ext = detectedMime.indexOf("png") !== -1 ? "png" : (detectedMime.indexOf("webp") !== -1 ? "webp" : "jpg");
-      var safeName = (data.fileName || ("product_" + new Date().getTime())).replace(/[^\\w\\u4e00-\\u9fa5\\-]/g, "_");
-      var fileName = safeName + "." + ext;
-
-      var decodedBytes = Utilities.base64Decode(base64Clean);
-      var blob = Utilities.newBlob(decodedBytes, detectedMime, fileName);
-      var folder = getOrCreateImageFolder_();
-      var file = folder.createFile(blob);
-
-      file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
-
-      var fileId = file.getId();
-      var directViewUrl = "https://lh3.googleusercontent.com/d/" + fileId;
-
-      return ContentService
-        .createTextOutput(JSON.stringify({
-          status: "success",
-          action: "uploadImage",
-          fileId: fileId,
-          fileName: fileName,
-          imageUrl: directViewUrl,
-          driveUrl: file.getUrl()
-        }))
-        .setMimeType(ContentService.MimeType.JSON);
-    }
-
-    // 1. 儲存全站商品清單、價格、圖片與主視覺橫幅設定至 Config 工作表
-    if (data.action === "saveConfig") {
-      var configSheet = getOrCreateSheet_("Config");
-      if (Array.isArray(data.products)) {
-        writeConfigKey_(configSheet, "products", JSON.stringify(data.products));
-      }
-      if (typeof data.heroDesktop === "string") {
-        writeConfigKey_(configSheet, "heroDesktop", data.heroDesktop);
-      }
-      if (typeof data.heroMobile === "string") {
-        writeConfigKey_(configSheet, "heroMobile", data.heroMobile);
-      }
-      return ContentService
-        .createTextOutput(JSON.stringify({ status: "success", action: "saveConfig" }))
-        .setMimeType(ContentService.MimeType.JSON);
-    }
-
-    var sheet = getOrCreateSheet_("Orders");
-    if (sheet.getLastRow() === 0) {
-      sheet.appendRow([
-        "建立時間", "訂單編號", "訂購人姓名", "所屬分會", "聯絡電話",
-        "LINE_ID", "取貨方式", "寄送地址/自取區",
-        "商品名稱", "規格/尺寸", "數量", "單價", "小計",
-        "滿額贈品", "訂單應付總額", "對帳狀態", "備註", "商品ID", "LINE_UID"
-      ]);
-    }
-
-    // 2. 後台更新對帳狀態：同步更新該訂單所有列，並推播 LINE@ 通知
-    if (data.action === "updateStatus" && data.orderId) {
-      var values = sheet.getDataRange().getValues();
-      var updated = false;
-      var lineUid = "";
-      var customerName = "";
-      var totalAmount = 0;
-
-      for (var i = 1; i < values.length; i++) {
-        if (String(values[i][1]) === String(data.orderId)) {
-          sheet.getRange(i + 1, 16).setValue(data.status || "待對帳確認");
-          if (!lineUid && values[i][18]) lineUid = String(values[i][18]).trim();
-          if (!customerName && values[i][2]) customerName = String(values[i][2]);
-          if (!totalAmount && values[i][14]) totalAmount = values[i][14];
-          updated = true;
-        }
-      }
-
-      if (updated && lineUid) {
-        var msg = "【JCI TAIWAN 第75屆紀念商品｜訂單狀態更新】\\n" +
-          customerName + " 您好，您的預購訂單狀態已更新：\\n" +
-          "━━━━━━━━━━━━━━\\n" +
-          "訂單編號：" + data.orderId + "\\n" +
-          "最新狀態：" + (data.status || "") + "\\n" +
-          "應付總額：NT$" + Number(totalAmount || 0).toLocaleString() + "\\n" +
-          "━━━━━━━━━━━━━━\\n" +
-          "感謝您對第75屆紀念商品的支持！";
-        sendLinePushMessage_(lineUid, msg);
-      }
-
-      return ContentService
-        .createTextOutput(JSON.stringify({
-          status: updated ? "success" : "not_found",
-          action: "updateStatus",
-          orderId: data.orderId
-        }))
-        .setMimeType(ContentService.MimeType.JSON);
-    }
-
-    // 3. 建立新預購訂單
-    var items = [];
-    try {
-      items = JSON.parse(data.itemsJson || "[]");
-    } catch (err) {
-      items = [];
-    }
-
-    var hasOtherItem = items.some(function(it) { return it.productId !== "p10"; });
-    var rowsToAppend = [];
-    var productSum = 0;
-    var lineUserId = String(data.lineUserId || "").trim();
-
-    items.forEach(function(item) {
-      var qty = Number(item.qty) || 1;
-      var unitPrice = Number(item.unitPrice) || 0;
-      if (item.productId === "p10" && hasOtherItem) {
-        unitPrice = 99;
-      }
-      var lineTotal = unitPrice * qty;
-      productSum += lineTotal;
-
-      rowsToAppend.push([
-        data.createdAt || new Date().toLocaleString("zh-TW"),
-        data.orderId || "",
-        data.name || "",
-        data.chapter || "",
-        "'" + (data.phone || ""),
-        data.lineId || "",
-        data.deliveryMethod || "",
-        data.address || "",
-        item.name || "",
-        item.option || "標準規格",
-        qty,
-        unitPrice,
-        lineTotal,
-        data.giftsSummary || "無",
-        data.totalAmount || 0,
-        data.status || "待對帳確認",
-        data.memo || "",
-        item.productId || "",
-        lineUserId
-      ]);
-    });
-
-    // 若有運費，運費獨立寫入一列
-    var totalAmount = Number(data.totalAmount) || 0;
-    var shippingFee = totalAmount - productSum;
-    if (shippingFee > 0 || String(data.deliveryMethod).indexOf("郵寄") !== -1) {
-      var fee = shippingFee > 0 ? shippingFee : 120;
-      rowsToAppend.push([
-        data.createdAt || new Date().toLocaleString("zh-TW"),
-        data.orderId || "",
-        data.name || "",
-        data.chapter || "",
-        "'" + (data.phone || ""),
-        data.lineId || "",
-        data.deliveryMethod || "",
-        data.address || "",
-        "郵寄運費",
-        "宅配/郵寄",
-        1,
-        fee,
-        fee,
-        data.giftsSummary || "無",
-        totalAmount,
-        data.status || "待對帳確認",
-        data.memo || "",
-        "shipping",
-        lineUserId
-      ]);
-    }
-
-    if (rowsToAppend.length > 0) {
-      var startRow = sheet.getLastRow() + 1;
-      sheet.getRange(startRow, 1, rowsToAppend.length, 19).setValues(rowsToAppend);
-    }
-
-    // 新訂單建立成功後，若有綁定 LINE userId 則自動發送預購確認通知
-    if (lineUserId && String(data.orderId || "").indexOf("TEST-") !== 0) {
-      var confirmMsg = "【JCI TAIWAN 第75屆紀念商品｜預購登記成功】\\n" +
-        (data.name || "") + " 您好，我們已收到您的預購登記！\\n" +
-        "━━━━━━━━━━━━━━\\n" +
-        "訂單編號：" + (data.orderId || "") + "\\n" +
-        "預購品項：" + (data.itemsSummary || "") + "\\n" +
-        "取貨方式：" + (data.address || data.deliveryMethod || "") + "\\n" +
-        "應付總額：NT$" + totalAmount.toLocaleString() + "\\n" +
-        "目前狀態：" + (data.status || "待對帳確認") + "\\n" +
-        "━━━━━━━━━━━━━━\\n" +
-        "後續對帳與出貨狀態更新時，系統將透過本官方帳號通知您。";
-      sendLinePushMessage_(lineUserId, confirmMsg);
-    }
-
-    return ContentService
-      .createTextOutput(JSON.stringify({ status: "success", orderId: data.orderId }))
-      .setMimeType(ContentService.MimeType.JSON);
-
-  } catch (err) {
-    return ContentService
-      .createTextOutput(JSON.stringify({ status: "error", message: err.toString() }))
-      .setMimeType(ContentService.MimeType.JSON);
-  }
-}
-
-function buildGroupedOrders_(sheet) {
-  if (!sheet || sheet.getLastRow() <= 1) return [];
-  var rows = sheet.getDataRange().getValues();
-  var grouped = {};
-  var orderList = [];
-
-  for (var i = 1; i < rows.length; i++) {
-    var r = rows[i];
-    var oid = String(r[1] || "").trim();
-    if (!oid) continue;
-
-    if (!grouped[oid]) {
-      grouped[oid] = {
-        "建立時間": r[0],
-        "訂單編號": oid,
-        "訂購人姓名": r[2],
-        "所屬分會": r[3],
-        "聯絡電話": String(r[4] || "").replace(/^'/, ""),
-        "LINE_ID": r[5],
-        "取貨方式": r[6],
-        "寄送地址/自取區": r[7],
-        "訂購明細": "",
-        "結構化明細JSON": "[]",
-        "滿額贈品": r[13],
-        "應付總額": r[14],
-        "對帳狀態": r[15],
-        "備註": r[16],
-        "LINE_UID": r[18] || "",
-        _items: []
-      };
-      orderList.push(grouped[oid]);
-    }
-
-    var itemName = String(r[8] || "");
-    if (itemName && itemName !== "郵寄運費") {
-      grouped[oid]._items.push({
-        productId: String(r[17] || "sheet_item"),
-        name: itemName,
-        option: String(r[9] || ""),
-        qty: Number(r[10]) || 1,
-        unitPrice: Number(r[11]) || 0
-      });
-    }
-  }
-
-  orderList.forEach(function(o) {
-    o["訂購明細"] = o._items.map(function(it) {
-      return it.name + "(" + it.option + ") x" + it.qty;
-    }).join(" / ");
-    o["結構化明細JSON"] = JSON.stringify(o._items);
-    delete o._items;
-  });
-
-  return orderList;
-}
-
-function doGet(e) {
-  var action = (e && e.parameter && e.parameter.action) ? String(e.parameter.action) : "";
-
-  // A. 前台載入公開資料（最新商品圖/價格、主視覺橫幅、各商品即時成團數量，不含個資）
-  if (action === "getPublicData") {
-    var ss = getSpreadsheet_();
-    var configSheet = ss.getSheetByName("Config");
-    var cfg = readConfigMap_(configSheet);
-    var parsedProducts = [];
-    try {
-      if (cfg.products) parsedProducts = JSON.parse(cfg.products);
-    } catch (err) {
-      parsedProducts = [];
-    }
-
-    var liveCounts = {};
-    var orderSheet = ss.getSheetByName("Orders");
-    if (orderSheet && orderSheet.getLastRow() > 1) {
-      var rows = orderSheet.getDataRange().getValues();
-      for (var i = 1; i < rows.length; i++) {
-        var oid = String(rows[i][1] || "").trim();
-        var itemName = String(rows[i][8] || "").trim();
-        var qty = Number(rows[i][10]) || 0;
-        var status = String(rows[i][15] || "").trim();
-        var pid = String(rows[i][17] || "").trim();
-
-        if (!oid || oid.indexOf("TEST-") === 0 || status === "已取消" || status === "測試紀錄" || itemName === "郵寄運費") {
-          continue;
-        }
-        if (pid) {
-          liveCounts[pid] = (liveCounts[pid] || 0) + qty;
-        }
-        if (itemName) {
-          liveCounts["name:" + itemName] = (liveCounts["name:" + itemName] || 0) + qty;
-        }
-      }
-    }
-
-    return ContentService
-      .createTextOutput(JSON.stringify({
-        status: "success",
-        products: parsedProducts,
-        heroDesktop: cfg.heroDesktop || "",
-        heroMobile: cfg.heroMobile || "",
-        liveCounts: liveCounts
-      }))
-      .setMimeType(ContentService.MimeType.JSON);
-  }
-
-  // B. 前台會員依手機號碼或訂單編號查詢自己的訂單
-  if (action === "lookupOrder") {
-    var q = (e && e.parameter && e.parameter.q) ? String(e.parameter.q).trim().toLowerCase() : "";
-    if (!q) {
-      return ContentService.createTextOutput(JSON.stringify([])).setMimeType(ContentService.MimeType.JSON);
-    }
-    var sheet = getSpreadsheet_().getSheetByName("Orders");
-    var allOrders = buildGroupedOrders_(sheet);
-    var matched = allOrders.filter(function(o) {
-      var phone = String(o["聯絡電話"] || "").toLowerCase();
-      var oid = String(o["訂單編號"] || "").toLowerCase();
-      return oid.indexOf("test-") !== 0 && (phone.indexOf(q) !== -1 || oid.indexOf(q) !== -1);
-    });
-    return ContentService
-      .createTextOutput(JSON.stringify(matched))
-      .setMimeType(ContentService.MimeType.JSON);
-  }
-
-  // C. 後台同步全部訂單
-  var sheet = getSpreadsheet_().getSheetByName("Orders");
-  var orderList = buildGroupedOrders_(sheet);
-  return ContentService
-    .createTextOutput(JSON.stringify(orderList))
-    .setMimeType(ContentService.MimeType.JSON);
-}`;
+    const GAS_APPS_SCRIPT_TEMPLATE = `// 基於資安考量，完整的 Google Apps Script 後端程式碼（含試算表 ID、雲端硬碟資料夾 ID 與後端帳密驗證邏輯）
+// 不會內嵌於公開的前端網頁中。
+// 請直接開啟您下載的 Code_v2.js 貼入 Apps Script 編輯器部署，並在「專案設定 → 指令碼屬性」設定 ADMIN_USER 與 ADMIN_PASS。`;
 
     // ==================== 1. INITIAL CATALOG DATA (ALL 14 PDF ITEMS, ZERO INITIAL PROGRESS) ====================
     const INITIAL_PRODUCTS = [
@@ -1987,6 +1530,17 @@ function doGet(e) {
       return saved || DEFAULT_GAS_WEBHOOK_URL;
     }
 
+    function getAdminToken() {
+      return (currentAdmin && currentAdmin.token) ? String(currentAdmin.token) : '';
+    }
+
+    function handleAdminUnauthorized(msg = '管理員登入已逾時或未授權，請重新登入！') {
+      currentAdmin = null;
+      localStorage.removeItem(STORAGE_KEYS.SESSION);
+      updateAdminAuthUI();
+      showToast(msg);
+    }
+
     function initApp() {
       // Load Products (Clean 0 baseCount by default)
       const savedProducts = localStorage.getItem(STORAGE_KEYS.PRODUCTS);
@@ -2010,10 +1564,19 @@ function doGet(e) {
         saveOrders();
       }
 
-      // Load Session
+      // Load Session (僅保留含有後端 Token 的登入憑證)
       const savedSession = localStorage.getItem(STORAGE_KEYS.SESSION);
       if (savedSession) {
-        currentAdmin = JSON.parse(savedSession);
+        try {
+          const parsed = JSON.parse(savedSession);
+          if (parsed && parsed.token) {
+            currentAdmin = parsed;
+          } else {
+            localStorage.removeItem(STORAGE_KEYS.SESSION);
+          }
+        } catch (err) {
+          localStorage.removeItem(STORAGE_KEYS.SESSION);
+        }
       }
 
       // Populate GAS Code Modal text
@@ -2078,18 +1641,28 @@ function doGet(e) {
     async function pushConfigToCloud(silent = false) {
       const webhookUrl = getGasWebhookUrl();
       if (!webhookUrl) return false;
+      const adminToken = getAdminToken();
+      if (!adminToken) {
+        if (!silent) showToast('請先重新登入管理員後再同步至雲端');
+        return false;
+      }
       try {
         const res = await fetch(webhookUrl, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
           body: JSON.stringify({
             action: 'saveConfig',
+            adminToken: adminToken,
             products: products,
             heroDesktop: localStorage.getItem(STORAGE_KEYS.HERO_DESKTOP) || '',
             heroMobile: localStorage.getItem(STORAGE_KEYS.HERO_MOBILE) || ''
           })
         });
         const data = await res.json();
+        if (data && data.status === 'unauthorized') {
+          handleAdminUnauthorized(data.message);
+          return false;
+        }
         const ok = data && data.status === 'success';
         if (!silent) {
           showToast(ok ? '已同步更新至雲端，所有訪客皆可看到最新畫面！' : '雲端設定同步未成功，請確認 GAS 權限');
@@ -2384,11 +1957,16 @@ function doGet(e) {
           },
           body: JSON.stringify({
             action: 'updateStatus',
+            adminToken: getAdminToken(),
             orderId,
             status: newStatus
           })
         });
         const data = await res.json();
+        if (data && data.status === 'unauthorized') {
+          handleAdminUnauthorized(data.message);
+          return false;
+        }
         return data && data.status === 'success';
       } catch (err) {
         console.error('Google Sheet 狀態更新同步失敗:', err);
@@ -2473,8 +2051,13 @@ function doGet(e) {
       btn.textContent = '同步讀取中...';
 
       try {
-        const res = await fetch(webhookUrl);
+        const adminToken = getAdminToken();
+        const res = await fetch(`${webhookUrl}?action=getAdminOrders&adminToken=${encodeURIComponent(adminToken)}&t=${Date.now()}`);
         const rows = await res.json();
+        if (rows && rows.status === 'unauthorized') {
+          handleAdminUnauthorized(rows.message);
+          return;
+        }
         if (!Array.isArray(rows)) throw new Error('Invalid response format');
 
         let importedCount = 0;
@@ -3609,42 +3192,80 @@ function doGet(e) {
       }
     }
 
-    // ==================== 9. ADMIN AUTH & MANAGEMENT SYSTEM ====================
-    const SINGLE_ADMIN_ACCOUNT = {
-      name: '第75屆紀念商品管理員',
-      chapter: 'JCI TAIWAN 會務後台',
-      username: 'JCI2027',
-      password: '2027JCI'
-    };
-
-    function handleAdminLogin(e) {
+    // ==================== 9. ADMIN AUTH & MANAGEMENT SYSTEM (BACKEND VERIFIED) ====================
+    async function handleAdminLogin(e) {
       e.preventDefault();
+      const webhookUrl = getGasWebhookUrl();
+      if (!webhookUrl) {
+        showToast('尚未設定 Google Apps Script 網址！請先於 index.html 填入 DEFAULT_GAS_WEBHOOK_URL。');
+        return;
+      }
+
       const userEl = document.getElementById('login-email');
       const passEl = document.getElementById('login-password');
+      const submitBtn = e.target.querySelector('button[type="submit"]');
       const inputUser = (userEl ? userEl.value : '').trim();
       const inputPass = passEl ? passEl.value : '';
 
-      if (inputUser === SINGLE_ADMIN_ACCOUNT.username && inputPass === SINGLE_ADMIN_ACCOUNT.password) {
-        currentAdmin = {
-          name: SINGLE_ADMIN_ACCOUNT.name,
-          chapter: SINGLE_ADMIN_ACCOUNT.chapter,
-          email: SINGLE_ADMIN_ACCOUNT.username
-        };
-        localStorage.setItem(STORAGE_KEYS.SESSION, JSON.stringify(currentAdmin));
-        if (passEl) passEl.value = '';
-        updateAdminAuthUI();
-        renderAdminDashboard();
-        showToast('已登入後台管理中心！');
-      } else {
-        showToast('帳號或密碼錯誤，請重新輸入！');
+      const origBtnText = submitBtn ? submitBtn.textContent : '';
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.textContent = '驗證身分中...';
+      }
+
+      try {
+        const res = await fetch(webhookUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            action: 'adminLogin',
+            username: inputUser,
+            password: inputPass
+          })
+        });
+        const data = await res.json();
+
+        if (data && data.status === 'success' && data.token) {
+          currentAdmin = {
+            name: data.name || '第75屆紀念商品管理員',
+            chapter: data.chapter || 'JCI TAIWAN 會務後台',
+            email: inputUser,
+            token: data.token,
+            loginAt: Date.now()
+          };
+          localStorage.setItem(STORAGE_KEYS.SESSION, JSON.stringify(currentAdmin));
+          if (passEl) passEl.value = '';
+          updateAdminAuthUI();
+          renderAdminDashboard();
+          showToast('已通過後端驗證，登入後台管理中心！');
+        } else {
+          showToast((data && data.message) ? data.message : '帳號或密碼錯誤，請重新輸入！');
+        }
+      } catch (err) {
+        console.error('後台登入驗證失敗:', err);
+        showToast('無法連線至驗證伺服器，請確認 GAS 網址與部署權限。');
+      } finally {
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.textContent = origBtnText;
+        }
       }
     }
 
     function handleAdminLogout() {
+      const webhookUrl = getGasWebhookUrl();
+      const token = getAdminToken();
+      if (webhookUrl && token) {
+        fetch(webhookUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'adminLogout', adminToken: token })
+        }).catch(() => {});
+      }
       currentAdmin = null;
       localStorage.removeItem(STORAGE_KEYS.SESSION);
       updateAdminAuthUI();
-      showToast('已登出後台管理系統');
+      showToast('已安全登出後台管理系統');
     }
 
     function updateAdminAuthUI() {
@@ -3950,7 +3571,7 @@ function doGet(e) {
         reader.readAsDataURL(file);
       });
     }
-async function uploadImageToGoogleDrive(base64Data, fileName) {
+    async function uploadImageToGoogleDrive(base64Data, fileName) {
       const webhookUrl = getGasWebhookUrl();
       if (!webhookUrl) return '';
 
@@ -3962,11 +3583,16 @@ async function uploadImageToGoogleDrive(base64Data, fileName) {
           },
           body: JSON.stringify({
             action: 'uploadImage',
+            adminToken: getAdminToken(),
             base64Data,
             fileName
           })
         });
         const data = await res.json();
+        if (data && data.status === 'unauthorized') {
+          handleAdminUnauthorized(data.message);
+          return '';
+        }
         if (data && data.status === 'success' && data.imageUrl) {
           return data.imageUrl;
         }
