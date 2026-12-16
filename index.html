@@ -158,7 +158,7 @@
         <button onclick="switchMainView('lookup')" id="nav-lookup" class="nav-btn px-3.5 py-2 rounded-xl text-sm font-medium whitespace-nowrap text-slate-200 hover:text-jci-gold hover:bg-white/5 transition-all">
           預購查詢
         </button>
-        <button onclick="switchMainView('admin')" id="nav-admin" class="nav-btn px-3.5 py-2 rounded-xl text-sm font-medium whitespace-nowrap text-slate-200 hover:text-jci-gold hover:bg-white/5 transition-all flex items-center gap-1.5">
+       <button style="display: none;" onclick="switchMainView('admin')" id="nav-admin" class="nav-btn px-3.5 py-2 rounded-xl text-sm font-medium whitespace-nowrap text-slate-200 hover:text-jci-gold hover:bg-white/5 transition-all flex items-center gap-1.5">
           <svg class="w-4 h-4 text-jci-gold shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
           <span id="nav-admin-label">後台管理</span>
         </button>
@@ -200,7 +200,7 @@
           <span>預購查詢</span>
           <span class="text-xs text-slate-400">進度</span>
         </button>
-        <button onclick="switchMainView('admin'); toggleMobileMenu(false);" id="m-nav-admin" class="mobile-nav-btn py-3 px-3.5 rounded-xl text-sm font-bold text-left flex items-center justify-between bg-white/5 text-slate-200 hover:bg-white/10">
+		<button style="display: none;" onclick="switchMainView('admin'); toggleMobileMenu(false);" id="m-nav-admin" class="mobile-nav-btn py-3 px-3.5 rounded-xl text-sm font-bold text-left flex items-center justify-between bg-white/5 text-slate-200 hover:bg-white/10">
           <span id="m-nav-admin-label">後台管理</span>
           <svg class="w-4 h-4 text-jci-gold shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
         </button>
@@ -279,7 +279,7 @@
                 <div class="bg-jci-navyCard/90 border border-jci-gold/30 rounded-2xl p-4 shadow-xl">
                   <div class="text-jci-gold text-xs font-bold mb-1">無金流安心登記</div>
                   <div class="text-lg sm:text-xl font-black text-white">線下匯款對帳</div>
-                  <p class="text-xs text-slate-300 mt-1">支援分區自取免運或郵寄（+$120）</p>
+                  <p class="text-xs text-slate-300 mt-1">統一採郵寄配送（運費 +$120）</p>
                 </div>
               </div>
             </div>
@@ -304,15 +304,14 @@
           </div>
         </div>
 
-        <!-- Product Grid -->
+<!-- Product Grid -->
         <div id="products-container" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
           <!-- Populated by JS -->
         </div>
       </div>
-    </section>
 
     <!-- ==================== VIEW 2: PROMOTIONS & GIFTS ==================== -->
-    <section id="view-promo" class="hidden py-10 sm:py-14">
+    <div id="view-promo" class="py-10 sm:py-14 border-t border-slate-200">
       <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
         <div class="text-center max-w-3xl mx-auto space-y-3">
           <span class="inline-block px-3 py-1 rounded-full bg-jci-navy text-jci-gold text-xs font-bold tracking-wider">SPECIAL OFFERS</span>
@@ -357,17 +356,7 @@
               <button onclick="switchMainView('shop')" class="text-xs font-bold text-jci-navy hover:text-jci-goldDark underline">前往選購商品 →</button>
             </div>
 
-            <div class="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm hover:shadow-md transition-all">
-              <div class="flex items-center justify-between mb-3">
-                <span class="px-3 py-1 rounded-lg bg-jci-navy text-jci-gold text-xs font-black">方案 D · 全棉三色組</span>
-                <span class="text-xs font-bold text-emerald-700 bg-emerald-100 px-2.5 py-0.5 rounded-full">三條包色優惠</span>
-              </div>
-              <h4 class="text-lg font-black text-slate-900 mb-2">JCI 紀念手帕 三色一組</h4>
-              <p class="text-sm text-slate-600 mb-4">包含吉祥物造型、白色JCI、黑色JCI各一條，三色一組優惠價 <strong class="text-jci-navy">NT$450</strong>（單條 NT$160）。</p>
-              <button onclick="openProductModal('p9')" class="text-xs font-bold text-jci-navy hover:text-jci-goldDark underline">立即選擇三色組 →</button>
-            </div>
-
-            <div class="bg-gradient-to-br from-jci-navy to-jci-navyLight text-white rounded-2xl p-6 border border-jci-gold/50 shadow-md md:col-span-2">
+            <div class="bg-gradient-to-br from-jci-navy to-jci-navyLight text-white rounded-2xl p-6 border border-jci-gold/50 shadow-md md:col-span-2 lg:col-span-3">
               <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
                 <span class="px-3 py-1 rounded-lg bg-jci-gold text-jci-navy text-xs font-black">全館加購限定</span>
                 <span class="text-xs font-bold text-jci-goldLight">購物車自動套用優惠價</span>
@@ -390,42 +379,70 @@
           </div>
 
           <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
-            <div class="bg-jci-navyCard rounded-2xl p-6 border border-jci-gold/30 relative">
-              <div class="text-xs font-bold text-jci-gold mb-1">門檻一</div>
-              <div class="text-2xl font-black text-white mb-3">單筆滿 NT$2,000</div>
-              <div class="p-3.5 rounded-xl bg-white/5 border border-white/10 text-sm font-bold text-jci-goldLight">
-                🎁 贈「JCI 水晶轉印貼」乙份
+            <div class="bg-jci-navyCard rounded-2xl p-6 border border-jci-gold/30 relative flex flex-col justify-between gap-4">
+              <div>
+                <div class="text-xs font-bold text-jci-gold mb-1">門檻一</div>
+                <div class="text-2xl font-black text-white mb-3">單筆滿 NT$2,000</div>
+                <div class="p-3.5 rounded-xl bg-white/5 border border-white/10 text-sm font-bold text-jci-goldLight">
+                  🎁 贈「JCI 水晶轉印貼」乙份
+                </div>
+              </div>
+				<!-- JCI 水晶轉印貼預覽圖 -->
+				<div class="w-fit mx-auto rounded-xl overflow-hidden bg-white p-2 border border-jci-gold/40">
+				  <img
+					src="./jci-sticker.jpg"
+					alt="JCI 水晶轉印貼（只送不賣）"
+					class="w-60 h-50 object-contain block"
+				  />
+				</div>
+            </div>
+
+  <div class="bg-jci-navyCard rounded-2xl p-6 border border-jci-gold/60 relative flex flex-col justify-between gap-4">
+              <div>
+                <div class="text-xs font-bold text-jci-gold mb-1">門檻二 · 兩件都送</div>
+                <div class="text-2xl font-black text-white mb-3">單筆滿 NT$5,000</div>
+                <div class="p-3.5 rounded-xl bg-white/5 border border-white/10 text-sm font-bold text-jci-goldLight space-y-1">
+                  <div>🎁 JCI 水晶轉印貼</div>
+                  <div>🎁 + JCI 山形威士忌杯一組（兩入）</div>
+                </div>
+              </div>
+              <!-- JCI 山形威士忌杯預覽圖 -->
+              <div class="w-fit mx-auto rounded-xl overflow-hidden bg-white p-2 border border-jci-gold/40">
+                <img
+                  src="./jci-glass.jpg"
+                  alt="JCI 山形威士忌杯一組（兩入）"
+                  class="w-60 h-50 object-contain block"
+                />
               </div>
             </div>
 
-            <div class="bg-jci-navyCard rounded-2xl p-6 border border-jci-gold/60 relative">
-              <div class="text-xs font-bold text-jci-gold mb-1">門檻二 · 兩件都送</div>
-              <div class="text-2xl font-black text-white mb-3">單筆滿 NT$5,000</div>
-              <div class="p-3.5 rounded-xl bg-white/5 border border-white/10 text-sm font-bold text-jci-goldLight space-y-1">
-                <div>🎁 JCI 水晶轉印貼</div>
-                <div>🎁 + JCI 山形威士忌杯一組（兩入）</div>
-              </div>
-            </div>
-
-            <div class="bg-gradient-to-b from-jci-gold/25 to-jci-navyCard rounded-2xl p-6 border-2 border-jci-gold relative">
+            <div class="bg-gradient-to-b from-jci-gold/25 to-jci-navyCard rounded-2xl p-6 border-2 border-jci-gold relative flex flex-col justify-between gap-4">
               <div class="absolute -top-3 right-4 px-3 py-0.5 rounded-full gold-gradient text-jci-navy text-xs font-black">最高禮遇</div>
-              <div class="text-xs font-bold text-jci-gold mb-1">門檻三 · 三件全送</div>
-              <div class="text-2xl font-black text-white mb-3">單筆滿 NT$10,000</div>
-              <div class="p-3.5 rounded-xl bg-jci-navy/70 border border-jci-gold/40 text-sm font-bold text-jci-goldLight space-y-1">
-                <div>🎁 JCI 水晶轉印貼</div>
-                <div>🎁 + JCI 山形威士忌杯一組（兩入）</div>
-                <div>🎁 + JCI 無線行動電源乙台</div>
+              <div>
+                <div class="text-xs font-bold text-jci-gold mb-1">門檻三 · 三件全送</div>
+                <div class="text-2xl font-black text-white mb-3">單筆滿 NT$10,000</div>
+                <div class="p-3.5 rounded-xl bg-jci-navy/70 border border-jci-gold/40 text-sm font-bold text-jci-goldLight space-y-1">
+                  <div>🎁 JCI 水晶轉印貼</div>
+                  <div>🎁 + JCI 山形威士忌杯一組（兩入）</div>
+                  <div>🎁 + JCI 無線行動電源乙台</div>
+                </div>
+              </div>
+              <!-- JCI 無線行動電源預覽圖 -->
+              <div class="w-fit mx-auto rounded-xl overflow-hidden bg-white p-2 border border-jci-gold/40">
+                <img
+                  src="./jci-powerbank.jpg"
+                  alt="JCI 無線行動電源乙台"
+                  class="w-60 h-50 object-contain block"
+                />
               </div>
             </div>
-          </div>
-        </div>
-
+			</div>
+            </div>
         <!-- Contact Windows -->
         <div class="bg-white rounded-2xl p-6 sm:p-8 border border-slate-200 shadow-sm">
           <h3 class="text-lg font-black text-jci-navy mb-4">預購方式與大會聯絡窗口</h3>
           <div class="grid grid-cols-1 md:grid-cols-2 gap-6 text-sm text-slate-600">
             <div class="space-y-2">
-              <p><strong class="text-jci-navy">分區自取（免運費）：</strong>北區、桃竹苗區、中區、南區、東區</p>
               <p><strong class="text-jci-navy">郵寄配送：</strong>統一加收運費 NT$120，請於預購單填寫完整收件地址。</p>
               <p><strong class="text-jci-navy">付款與成團：</strong>採登記制（不經線上金流），付款資訊由總會/分會窗口聯繫確認；達標即成團，未成團品項另行公告。</p>
             </div>
@@ -449,6 +466,7 @@
           </div>
         </div>
       </div>
+	</div>  
     </section>
 
     <!-- ==================== VIEW 3: ORDER LOOKUP ==================== -->
@@ -795,7 +813,6 @@
         <h4 class="text-white font-bold mb-2">預購與取貨說明</h4>
         <ul class="text-xs text-slate-400 space-y-1.5">
           <li>• 本站採無金流預購登記制，提交後由會務人員與您聯繫匯款對帳。</li>
-          <li>• 分區自取免運費：北區、桃竹苗區、中區、南區、東區。</li>
           <li>• 郵寄配送統一酌收運費 NT$120。</li>
         </ul>
       </div>
@@ -879,7 +896,7 @@
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label class="block text-xs font-bold text-slate-700 mb-1">聯絡電話 (查詢訂單用) *</label>
-              <input type="tel" id="order-phone" required placeholder="09XX-XXX-XXX" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-jci-navy" />
+              <input type="tel" id="order-phone" required placeholder="0918-123-456" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-jci-navy" />
             </div>
             <div>
               <label class="block text-xs font-bold text-slate-700 mb-1">LINE ID *</label>
@@ -890,16 +907,9 @@
           <!-- Shipping Method -->
           <div>
             <label class="block text-xs font-bold text-slate-700 mb-1.5">取貨方式 *</label>
-            <div class="grid grid-cols-2 gap-2.5">
+            <div class="grid grid-cols-1 gap-2.5">
               <label class="cursor-pointer border rounded-xl p-3 flex items-start gap-2 has-[:checked]:border-jci-navy has-[:checked]:bg-jci-navy/5">
-                <input type="radio" name="deliveryMethod" value="pickup" checked onchange="handleDeliveryChange()" class="mt-1 accent-jci-navy" />
-                <div>
-                  <div class="text-sm font-black text-jci-navy">分區自取</div>
-                  <div class="text-xs text-emerald-600 font-bold">免運費 (NT$0)</div>
-                </div>
-              </label>
-              <label class="cursor-pointer border rounded-xl p-3 flex items-start gap-2 has-[:checked]:border-jci-navy has-[:checked]:bg-jci-navy/5">
-                <input type="radio" name="deliveryMethod" value="mail" onchange="handleDeliveryChange()" class="mt-1 accent-jci-navy" />
+                <input type="radio" name="deliveryMethod" value="mail" checked onchange="handleDeliveryChange()" class="mt-1 accent-jci-navy" />
                 <div>
                   <div class="text-sm font-black text-jci-navy">郵寄配送</div>
                   <div class="text-xs text-amber-700 font-bold">加收運費 NT$120</div>
@@ -908,22 +918,10 @@
             </div>
           </div>
 
-          <!-- Pickup Region Selector -->
-          <div id="pickup-region-box">
-            <label class="block text-xs font-bold text-slate-700 mb-1">選擇自取區域 *</label>
-            <select id="order-region" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-jci-navy">
-              <option value="北區">北區</option>
-              <option value="桃竹苗區">桃竹苗區</option>
-              <option value="中區">中區</option>
-              <option value="南區">南區</option>
-              <option value="東區">東區</option>
-            </select>
-          </div>
-
           <!-- Mailing Address Box -->
-          <div id="mail-address-box" class="hidden">
+          <div id="mail-address-box">
             <label class="block text-xs font-bold text-slate-700 mb-1">郵寄收件地址 (含郵遞區號) *</label>
-            <input type="text" id="order-address" placeholder="請填寫完整收件地址" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-jci-navy" />
+            <input type="text" id="order-address" required placeholder="請填寫完整收件地址" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-jci-navy" />
           </div>
 
           <!-- Payment Mode Info -->
@@ -1337,7 +1335,7 @@
         subtitle: '台灣黑熊 · 梅花鹿 · 石虎三隻吉祥物整組',
         badge: '三大吉祥物',
         visualType: 'dolls',
-        description: '台灣青商三大代表吉祥物一次收藏！包含象徵堅毅的「台灣黑熊」、象徵熱情友善的「梅花鹿」，以及手持議事槌象徵青商議事精神的「石虎。',
+        description: '台灣青商三大代表吉祥物一次收藏！包含象徵堅毅的「台灣黑熊」、象徵熱情友善的「梅花鹿」，以及手持議事槌象徵青商議事精神的「石虎」。',
         specs: [
           '內容物：台灣黑熊 + 梅花鹿 + 石虎（一組3隻不拆售）',
           '材質：水晶超柔絨布 + 環保 PP 棉填充',
@@ -1371,32 +1369,23 @@
         id: 'p9',
         name: 'JCI 紀念手帕',
         category: '紀念收藏',
-        price: 160,
+        price: 450,
         originalPrice: null,
         threshold: 100,
         baseCount: 0,
         unit: '組',
-        subtitle: '4重紗40支紗100%全棉 · 單條$160 / 三色組$450',
-        badge: '三色組優惠$450',
+        subtitle: '4重紗40支紗100%全棉 · 三色一組（吉祥物+白+黑各1）',
+        badge: '三色一組',
         visualType: 'handkerchief',
-        description: '採用同嬰兒紗布衣等級的 4 重紗、40 支紗 100% 全棉材質，親膚透氣吸水力佳，亦可作為寶寶口水巾使用！提供「吉祥物造型」、「白色 JCI」、「黑色 JCI」三款花色。',
+        description: '採用同嬰兒紗布衣等級的 4 重紗、40 支紗 100% 全棉材質，親膚透氣吸水力佳，亦可作為寶寶口水巾使用！一組包含「吉祥物造型」、「白色 JCI」、「黑色 JCI」三款花色各一條。',
         specs: [
           '材質：4 重紗、40 支紗、100% 全棉（同嬰兒紗布衣材質）',
           '尺寸：30 × 30 cm（±1 cm）',
-          '價格方案：單條 NT$160 / 三色全包一組 NT$450（現省 $30）'
+          '價格方案：三色一組 NT$450（吉祥物造型、白色 JCI、黑色 JCI 各 1 條）'
         ],
         options: [
-          '單條 - 吉祥物造型 (NT$160)',
-          '單條 - 白色 JCI (NT$160)',
-          '單條 - 黑色 JCI (NT$160)',
-          '三色一組（吉祥物+白+黑各1）(NT$450)'
-        ],
-        optionPrices: {
-          '單條 - 吉祥物造型 (NT$160)': 160,
-          '單條 - 白色 JCI (NT$160)': 160,
-          '單條 - 黑色 JCI (NT$160)': 160,
-          '三色一組（吉祥物+白+黑各1）(NT$450)': 450
-        }
+          '三色一組（吉祥物+白+黑各1）'
+        ]
       },
       {
         id: 'p10',
@@ -2340,9 +2329,7 @@
       let mixBQty = 0;        // p6 紀念紙扇 + p8 山形威士忌杯
       let pb1Qty = 0;         // p12 口袋型雙頭行動電源
       let pb2Qty = 0;         // p13 無線行動電源
-      let hkfMascotQty = 0;   // p9 單條 - 吉祥物
-      let hkfWhiteQty = 0;    // p9 單條 - 白色
-      let hkfBlackQty = 0;    // p9 單條 - 黑色
+
 
       cart.forEach(item => {
         rawSubtotal += item.unitPrice * item.qty;
@@ -2359,11 +2346,6 @@
         if (item.productId === 'p12') pb1Qty += item.qty;
         if (item.productId === 'p13') pb2Qty += item.qty;
 
-        if (item.productId === 'p9') {
-          if (item.option.includes('吉祥物')) hkfMascotQty += item.qty;
-          else if (item.option.includes('白色')) hkfWhiteQty += item.qty;
-          else if (item.option.includes('黑色')) hkfBlackQty += item.qty;
-        }
       });
 
       const discountDetails = [];
@@ -2394,15 +2376,9 @@
         discountDetails.push(`方案 C 電力滿載組 (${planCSets}組)：-NT$${planCDisc.toLocaleString()}`);
       }
 
-      // 4. 方案 D：若客人分別單買三色手帕各 1 條 ($160×3=$480)，自動折抵成三色組優惠價 $450（每套折 $30）
-      const planDSets = Math.min(hkfMascotQty, hkfWhiteQty, hkfBlackQty);
-      if (planDSets > 0) {
-        const planDDisc = planDSets * 30;
-        discount += planDDisc;
-        discountDetails.push(`方案 D 手帕三色湊齊優惠 (${planDSets}組)：-NT$${planDDisc.toLocaleString()}`);
-      }
+ 
 
-      // 5. 方案 A：金門紀念酒 + 雙面穿飛行夾克 配對組數（每組贈領帶夾或絲巾扣擇一）
+      // 4. 方案 A：金門紀念酒 + 雙面穿飛行夾克 配對組數（每組贈領帶夾或絲巾扣擇一）
       const planASets = Math.min(liquorQty, jacketQty);
 
       const netProductTotal = rawSubtotal - discount;
@@ -2420,7 +2396,7 @@
       }
 
       const deliveryEl = document.querySelector('input[name="deliveryMethod"]:checked');
-      const deliveryMethod = deliveryEl ? deliveryEl.value : 'pickup';
+      const deliveryMethod = deliveryEl ? deliveryEl.value : 'mail';
       const shippingFee = (cart.length > 0 && deliveryMethod === 'mail') ? 120 : 0;
 
       return {
@@ -2432,7 +2408,6 @@
         planASets,
         planBSets,
         planCSets,
-        planDSets,
         netProductTotal,
         shippingFee,
         finalTotal: netProductTotal + shippingFee,
@@ -2469,9 +2444,16 @@
       }
     }
 
-    function switchMainView(viewName) {
-      ['shop', 'promo', 'lookup', 'admin'].forEach(v => {
+	function switchMainView(viewName) {
+      // 如果點擊「優惠與滿額贈」，先切換到商品目錄，再平滑捲動到優惠區塊
+      const isJumpToPromo = viewName === 'promo';
+      const targetView = isJumpToPromo ? 'shop' : viewName;
+
+      ['shop', 'lookup', 'admin'].forEach(v => {
         document.getElementById(`view-${v}`).classList.add('hidden');
+      });
+
+      ['shop', 'promo', 'lookup', 'admin'].forEach(v => {
         const btn = document.getElementById(`nav-${v}`);
         if (btn) {
           btn.classList.remove('bg-jci-gold', 'text-jci-navy', 'font-bold');
@@ -2484,7 +2466,8 @@
         }
       });
 
-      document.getElementById(`view-${viewName}`).classList.remove('hidden');
+      document.getElementById(`view-${targetView}`).classList.remove('hidden');
+
       const activeBtn = document.getElementById(`nav-${viewName}`);
       if (activeBtn) {
         activeBtn.classList.add('bg-jci-gold', 'text-jci-navy', 'font-bold');
@@ -2496,10 +2479,18 @@
         activeMBtn.classList.remove('bg-white/5', 'text-slate-200', 'font-bold');
       }
 
-      if (viewName === 'admin' && currentAdmin) {
+      if (targetView === 'admin' && currentAdmin) {
         renderAdminDashboard();
       }
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+
+      if (isJumpToPromo) {
+        const promoEl = document.getElementById('view-promo');
+        if (promoEl) {
+          promoEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      } else {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
     }
 
     // ==================== 6. RENDER CATALOG & PRODUCT DETAIL ====================
@@ -2827,16 +2818,6 @@
     }
 
     function handleDeliveryChange() {
-      const val = document.querySelector('input[name="deliveryMethod"]:checked').value;
-      if (val === 'mail') {
-        document.getElementById('mail-address-box').classList.remove('hidden');
-        document.getElementById('order-address').required = true;
-        document.getElementById('pickup-region-box').classList.add('hidden');
-      } else {
-        document.getElementById('mail-address-box').classList.add('hidden');
-        document.getElementById('order-address').required = false;
-        document.getElementById('pickup-region-box').classList.remove('hidden');
-      }
       updateCartUI();
     }
 
@@ -2971,7 +2952,8 @@
       if (cart.length === 0) return;
 
       const totals = calculateCartTotals();
-      const deliveryMethod = document.querySelector('input[name="deliveryMethod"]:checked').value;
+      const deliveryEl = document.querySelector('input[name="deliveryMethod"]:checked');
+      const deliveryMethod = deliveryEl ? deliveryEl.value : 'mail';
       const now = new Date();
       const datePart = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}`;
       const randPart = Math.floor(100 + Math.random() * 900);
@@ -2994,8 +2976,8 @@
         phone: document.getElementById('order-phone').value.trim(),
         lineId: document.getElementById('order-line').value.trim(),
         deliveryMethod,
-        region: deliveryMethod === 'pickup' ? document.getElementById('order-region').value : '',
-        address: deliveryMethod === 'mail' ? document.getElementById('order-address').value.trim() : '',
+        region: '',
+        address: document.getElementById('order-address').value.trim(),
         paymentNote: document.getElementById('order-payment-note').value,
         memo: finalMemo,
         items: JSON.parse(JSON.stringify(cart)),
@@ -3800,8 +3782,18 @@
       showToast('已匯出 CSV 對帳報表！');
     }
 
-    // Boot Application
-    window.addEventListener('DOMContentLoaded', initApp);
+    // 隱藏後台入口：網址結尾加上 #admin 即可進入後台
+    function checkAdminHash() {
+      if (window.location.hash === '#admin') {
+        switchMainView('admin');
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      initApp();
+      checkAdminHash();
+    });
+    window.addEventListener('hashchange', checkAdminHash);
   </script>
 </body>
 </html>
