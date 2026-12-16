@@ -808,7 +808,6 @@
           <h3 class="text-lg font-black flex items-center gap-2">
             <span>預購登記清單</span>
           </h3>
-          <p class="text-xs text-slate-300">送出後產生預購編號，由會務人員聯繫線下匯款</p>
         </div>
         <button onclick="toggleCartDrawer(false)" class="p-2 rounded-xl hover:bg-white/10 text-slate-300 hover:text-white">
           <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
@@ -876,19 +875,6 @@
             <input type="text" id="order-address" required placeholder="請填寫完整收件地址" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-jci-navy" />
           </div>
 
-          <!-- Payment Mode Info -->
-          <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1">線下付款方式說明</label>
-            <select id="order-payment-note" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-jci-navy">
-              <option value="線下銀行匯款（待窗口提供匯款帳號對帳）">線下銀行匯款（待窗口提供匯款帳號對帳）</option>
-              <option value="所屬分會統一收款彙整">所屬分會統一收款彙整</option>
-            </select>
-          </div>
-
-          <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1">備註事項（如方案A贈品擇一：領帶夾或絲巾扣）</label>
-            <textarea id="order-memo" rows="2" placeholder="若有購買方案A請註明贈品要選「金屬領帶夾」或「X型絲巾扣」" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-jci-navy"></textarea>
-          </div>
 			<!-- 方案 A 贈品選擇區（當購物車符合條件時自動顯示） -->
           <div id="plan-a-gift-selector-box" class="hidden p-4 rounded-2xl bg-jci-navy/5 border-2 border-jci-gold/60 space-y-2.5">
             <div class="flex items-center justify-between">
@@ -1046,7 +1032,10 @@
           <label class="block text-xs font-bold text-slate-700 mb-1">詳細商品介紹與規格說明 *</label>
           <textarea id="edit-prod-desc" rows="3" required class="w-full px-3 py-2 rounded-xl border border-slate-300"></textarea>
         </div>
-
+<div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">商品規格明細（每行一項，無則留空）</label>
+          <textarea id="edit-prod-specs" rows="4" placeholder="材質：4 重紗、40 支紗、100% 全棉&#10;尺寸：30 × 30 cm&#10;價格方案：三色一組 NT$450" class="w-full px-3 py-2 rounded-xl border border-slate-300"></textarea>
+        </div>
         <div>
           <label class="block text-xs font-bold text-slate-700 mb-1">可選規格/尺寸 (用逗號分隔，無則留空)</label>
           <input type="text" id="edit-prod-options" placeholder="例如：S, M, L, XL" class="w-full px-3 py-2 rounded-xl border border-slate-300" />
@@ -2943,7 +2932,8 @@
         .map((sel, idx) => `方案A贈品(${idx + 1})：${sel.value}`);
 
       const combinedGifts = [...selectedPlanAGifts, ...totals.freeGifts];
-      const userMemo = document.getElementById('order-memo').value.trim();
+      const memoEl = document.getElementById('order-memo');
+	  const userMemo = memoEl ? memoEl.value.trim() : '';
       const promoNote = totals.discountDetails.length > 0 ? `[套用優惠：${totals.discountDetails.join('；')}]` : '';
       const finalMemo = [promoNote, userMemo].filter(Boolean).join(' ');
 
@@ -2957,7 +2947,7 @@
         deliveryMethod,
         region: '',
         address: document.getElementById('order-address').value.trim(),
-        paymentNote: document.getElementById('order-payment-note').value,
+        paymentNote: '由總會 Line@ 提供付款資訊',
         memo: finalMemo,
         items: JSON.parse(JSON.stringify(cart)),
         subtotal: totals.rawSubtotal,
@@ -3635,6 +3625,7 @@
         document.getElementById('edit-prod-unit').value = p.unit || '件';
         document.getElementById('edit-prod-subtitle').value = p.subtitle || '';
         document.getElementById('edit-prod-desc').value = p.description || '';
+		document.getElementById('edit-prod-specs').value = (p.specs || []).join('\n');
         document.getElementById('edit-prod-options').value = (p.options || []).join(', ');
 
         editProductImages = [...getProductImagesList(p)];
@@ -3651,6 +3642,7 @@
         document.getElementById('edit-prod-unit').value = '件';
         document.getElementById('edit-prod-subtitle').value = '';
         document.getElementById('edit-prod-desc').value = '';
+		document.getElementById('edit-prod-specs').value = '';
         document.getElementById('edit-prod-options').value = '';
         editProductImages = [];
         renderEditorGallery();
@@ -3676,6 +3668,8 @@
       const unit = document.getElementById('edit-prod-unit').value.trim() || '件';
       const subtitle = document.getElementById('edit-prod-subtitle').value.trim();
       const description = document.getElementById('edit-prod-desc').value.trim();
+	  const specsRaw = document.getElementById('edit-prod-specs').value;
+	  const specs = specsRaw.split('\n').map(s => s.trim()).filter(Boolean);
       const optStr = document.getElementById('edit-prod-options').value.trim();
       const options = optStr ? optStr.split(',').map(s => s.trim()).filter(Boolean) : ['標準規格'];
 
@@ -3688,7 +3682,7 @@
           products[idx] = {
             ...products[idx],
             name, category, price, originalPrice, threshold, baseCount,
-            unit, subtitle, description, options, images, imageUrl
+            unit, subtitle, description, specs, options, images, imageUrl
           };
         }
         showToast(`已更新商品「${name}」（共 ${images.length} 張圖片）！`);
@@ -3699,7 +3693,7 @@
           unit, subtitle, description, options, images, imageUrl,
           badge: '新品上架',
           visualType: 'totebag',
-          specs: [subtitle],
+          specs: specs.length > 0 ? specs : [subtitle],
           isActive: true
         });
         showToast(`已成功上架新商品「${name}」（共 ${images.length} 張圖片）！`);
