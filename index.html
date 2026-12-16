@@ -62,36 +62,7 @@
     ::-webkit-scrollbar-thumb:hover {
       background: #D4AF37;
     }
-/* Top Announcement Marquee (iOS & Android Safe) */
-    @-webkit-keyframes jciMarquee {
-      0% { -webkit-transform: translate3d(0, 0, 0); transform: translate3d(0, 0, 0); }
-      100% { -webkit-transform: translate3d(-50%, 0, 0); transform: translate3d(-50%, 0, 0); }
-    }
-    @keyframes jciMarquee {
-      0% { -webkit-transform: translate3d(0, 0, 0); transform: translate3d(0, 0, 0); }
-      100% { -webkit-transform: translate3d(-50%, 0, 0); transform: translate3d(-50%, 0, 0); }
-    }
-    .animate-jci-marquee {
-      display: -webkit-inline-flex;
-      display: inline-flex;
-      flex-wrap: nowrap;
-      width: max-content;
-      -webkit-animation: jciMarquee 28s linear infinite;
-      animation: jciMarquee 28s linear infinite;
-    }
-    @media (min-width: 768px) {
-      .animate-jci-marquee {
-        -webkit-animation-duration: 22s;
-        animation-duration: 22s;
-      }
-    }
-    /* 僅在支援滑鼠懸停的電腦版暫停，避免手機觸控後黏住不動 */
-    @media (hover: hover) and (pointer: fine) {
-      .animate-jci-marquee:hover {
-        -webkit-animation-play-state: paused;
-        animation-play-state: paused;
-      }
-    }
+
   </style>
   
   <!-- LINE LIFF SDK -->
@@ -99,34 +70,16 @@
 </head>
 <body class="min-h-screen flex flex-col selection:bg-jci-gold selection:text-jci-navy">
 
-<!-- Top Announcement Bar (Marquee) -->
-  <div class="bg-jci-navy text-jci-goldLight text-[11px] sm:text-sm pt-2.5 pb-2 sm:py-2.5 border-b border-jci-gold/30 overflow-hidden whitespace-nowrap select-none">
-    <div class="animate-jci-marquee">
-      <!-- 第一組循環內容 -->
-      <div class="flex items-center shrink-0 gap-6 pr-6 md:gap-10 md:pr-10 whitespace-nowrap font-medium">
-        <span class="inline-flex items-center gap-1.5 sm:gap-2">
-          <span class="inline-block w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-jci-gold animate-pulse shrink-0"></span>
-          <span>預購截止：<strong class="text-white">2027年1月29日</strong>，售完為止｜預購滿額即開團</span>
-        </span>
-        <span class="text-jci-gold/50">✦</span>
-        <span>買任一商品加購「白色帆布袋」只要 <strong class="text-white">$99/個</strong>（不限數量）</span>
-        <span class="text-jci-gold/50">✦</span>
-        <span>單筆滿 $2,000 / $5,000 / $10,000 享階梯滿額好禮疊加送</span>
-        <span class="text-jci-gold/50">✦</span>
-      </div>
-
-      <!-- 第二組無縫銜接內容 -->
-      <div class="flex items-center shrink-0 gap-6 pr-6 md:gap-10 md:pr-10 whitespace-nowrap font-medium" aria-hidden="true">
-        <span class="inline-flex items-center gap-1.5 sm:gap-2">
-          <span class="inline-block w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-jci-gold animate-pulse shrink-0"></span>
-          <span>預購截止：<strong class="text-white">2027年1月29日</strong>，售完為止｜預購滿額即開團</span>
-        </span>
-        <span class="text-jci-gold/50">✦</span>
-        <span>買任一商品加購「白色帆布袋」只要 <strong class="text-white">$99/個</strong>（不限數量）</span>
-        <span class="text-jci-gold/50">✦</span>
-        <span>單筆滿 $2,000 / $5,000 / $10,000 享階梯滿額好禮疊加送</span>
-        <span class="text-jci-gold/50">✦</span>
-      </div>
+<!-- Top Announcement Bar (Countdown Timer) -->
+  <div class="bg-jci-navy text-jci-goldLight text-xs sm:text-sm py-2.5 px-4 border-b border-jci-gold/30 select-none">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-center font-medium">
+      <span class="inline-flex items-center gap-1.5">
+        <span class="inline-block w-2 h-2 rounded-full bg-jci-gold animate-pulse shrink-0"></span>
+        <span>預購截止日期只到 <strong class="text-white">2027年1月29日</strong>，倒數</span>
+      </span>
+      <span id="preorder-countdown-timer" class="inline-flex items-center gap-1 font-mono font-black text-white bg-jci-navyLight/90 border border-jci-gold/40 px-2.5 py-0.5 rounded-lg tracking-wider tabular-nums">
+        <span id="cd-days">--</span><span class="text-jci-gold text-[11px] sm:text-xs font-sans">天</span><span class="text-jci-gold/70">:</span><span id="cd-hours">--</span><span class="text-jci-gold text-[11px] sm:text-xs font-sans">時</span><span class="text-jci-gold/70">:</span><span id="cd-minutes">--</span><span class="text-jci-gold text-[11px] sm:text-xs font-sans">分</span><span class="text-jci-gold/70">:</span><span id="cd-seconds">--</span><span class="text-jci-gold text-[11px] sm:text-xs font-sans">秒</span>
+      </span>
     </div>
   </div>
   <!-- Main Header / Navigation -->
@@ -247,7 +200,7 @@
                   紀念商品預購專區
                 </h1>
                 <p class="text-slate-300 text-sm sm:text-base max-w-2xl leading-relaxed">
-                  從金門官窯客製紀念酒、153個分會輪廓雙面飛行夾克，到台灣黑熊、梅花鹿、石虎三隻吉祥物周邊。採「預購登記制」，達標即開團製作，不經線上金流，登記後由會務人員與分會聯繫對帳。
+                  從金門官窯客製紀念酒、153個分會輪廓雙面飛行夾克，到台灣黑熊、梅花鹿、石虎三隻吉祥物周邊。達標即開團製作。
                 </p>
                 <div class="grid grid-cols-1 sm:flex sm:flex-wrap gap-3 pt-2">
                   <a href="#catalog-grid" class="w-full sm:w-auto text-center px-6 py-3.5 rounded-xl gold-gradient text-jci-navy font-black text-sm shadow-lg hover:brightness-105 transition-all">
@@ -277,7 +230,7 @@
                   <p class="text-xs text-slate-300 mt-1">即時顯示各品項成團進度，邀請會友一起達標</p>
                 </div>
                 <div class="bg-jci-navyCard/90 border border-jci-gold/30 rounded-2xl p-4 shadow-xl">
-                  <div class="text-jci-gold text-xs font-bold mb-1">無金流安心登記</div>
+                  <div class="text-jci-gold text-xs font-bold mb-1">預購安心登記</div>
                   <div class="text-lg sm:text-xl font-black text-white">線下匯款對帳</div>
                   <p class="text-xs text-slate-300 mt-1">統一採郵寄配送（運費 +$120）</p>
                 </div>
@@ -444,7 +397,7 @@
           <div class="grid grid-cols-1 md:grid-cols-2 gap-6 text-sm text-slate-600">
             <div class="space-y-2">
               <p><strong class="text-jci-navy">郵寄配送：</strong>統一加收運費 NT$120，請於預購單填寫完整收件地址。</p>
-              <p><strong class="text-jci-navy">付款與成團：</strong>採登記制（不經線上金流），付款資訊由總會/分會窗口聯繫確認；達標即成團，未成團品項另行公告。</p>
+              <p><strong class="text-jci-navy">付款與成團：</strong>付款資訊將由總會Line@發送；達標即成團，未成團品項另行公告。</p>
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
@@ -812,7 +765,7 @@
       <div>
         <h4 class="text-white font-bold mb-2">預購與取貨說明</h4>
         <ul class="text-xs text-slate-400 space-y-1.5">
-          <li>• 本站採無金流預購登記制，提交後由會務人員與您聯繫匯款對帳。</li>
+		<li>• 提交預購單後，將由總會Line@提供付款資訊。</li>
           <li>• 郵寄配送統一酌收運費 NT$120。</li>
         </ul>
       </div>
@@ -854,7 +807,6 @@
         <div>
           <h3 class="text-lg font-black flex items-center gap-2">
             <span>預購登記清單</span>
-            <span class="text-xs font-bold px-2 py-0.5 rounded-full bg-jci-gold text-jci-navy">無金流登記制</span>
           </h3>
           <p class="text-xs text-slate-300">送出後產生預購編號，由會務人員聯繫線下匯款</p>
         </div>
@@ -1578,10 +1530,37 @@
       updateCartUI();
       updateAdminAuthUI();
       updateGsheetStatusUI();
+	  initPreorderCountdown();
       initLiff();
       loadPublicDataFromCloud();
     }
+// 頂部預購截止倒數計時器（台灣時間 2027/01/29 23:59:59 截止）
+    function initPreorderCountdown() {
+      const targetTime = new Date('2027-01-29T23:59:59+08:00').getTime();
+      const timerWrap = document.getElementById('preorder-countdown-timer');
+      const elDays = document.getElementById('cd-days');
+      const elHours = document.getElementById('cd-hours');
+      const elMinutes = document.getElementById('cd-minutes');
+      const elSeconds = document.getElementById('cd-seconds');
+      if (!timerWrap || !elDays || !elHours || !elMinutes || !elSeconds) return;
 
+      function updateCountdown() {
+        const diff = targetTime - Date.now();
+        if (diff <= 0) {
+          timerWrap.innerHTML = '<span class="text-rose-300 font-sans">預購已截止</span>';
+          if (window._preorderCountdownInterval) clearInterval(window._preorderCountdownInterval);
+          return;
+        }
+        elDays.textContent = String(Math.floor(diff / (1000 * 60 * 60 * 24))).padStart(2, '0');
+        elHours.textContent = String(Math.floor((diff / (1000 * 60 * 60)) % 24)).padStart(2, '0');
+        elMinutes.textContent = String(Math.floor((diff / (1000 * 60)) % 60)).padStart(2, '0');
+        elSeconds.textContent = String(Math.floor((diff / 1000) % 60)).padStart(2, '0');
+      }
+
+      updateCountdown();
+      if (window._preorderCountdownInterval) clearInterval(window._preorderCountdownInterval);
+      window._preorderCountdownInterval = setInterval(updateCountdown, 1000);
+    }
     // 自動初始化 LIFF 並取得 userId（一般瀏覽器開啟也不會報錯）
     async function initLiff() {
       if (!DEFAULT_LIFF_ID || typeof liff === 'undefined') return;
@@ -3051,7 +3030,7 @@
 
         <div class="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-900 space-y-1.5">
           <div class="font-black">📌 後續對帳與聯繫窗口：</div>
-          <p>本站不經線上金流，會務人員將依據您留下的電話 / LINE 與您聯繫匯款帳號與對帳事宜。如有疑問請洽：</p>
+          <p>提交預購單後，將由總會line@提供付款資訊。如有疑問請洽：</p>
           <p class="font-bold">• 組務副總 陳漢璋 0977-404-828<br/>• 理事 江威克 0912-913-090<br/>• 主委 陳和誠 0977-134-519</p>
         </div>
 
