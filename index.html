@@ -3525,7 +3525,7 @@
         reader.readAsDataURL(file);
       });
     }
-    async function uploadImageToGoogleDrive(base64Data, fileName) {
+ async function uploadImageToGoogleDrive(base64Data, fileName) {
       const webhookUrl = getGasWebhookUrl();
       if (!webhookUrl) return '';
 
@@ -3550,12 +3550,15 @@
         if (data && data.status === 'success' && data.imageUrl) {
           return data.imageUrl;
         }
+        alert('雲端上傳失敗原因：' + (data && data.message ? data.message : JSON.stringify(data)));
         return '';
       } catch (err) {
         console.error('上傳圖片至 Google 雲端硬碟失敗:', err);
+        alert('雲端連線或解析錯誤：' + err.message);
         return '';
       }
     }
+
     async function handleProductImageFile(event) {
       const files = Array.from(event.target.files || []);
       if (files.length === 0) return;
@@ -3565,25 +3568,31 @@
       const hasGas = Boolean(getGasWebhookUrl());
 
       if (hasGas) {
-        showToast(`正在處理並上傳 ${files.length} 張商品圖片...`);
+        showToast(`正在處理並上傳 ${files.length} 張商品圖片至雲端硬碟...`);
       }
 
+      let successCount = 0;
       for (let i = 0; i < files.length; i++) {
         const compressedDataUrl = await compressImageFile(files[i], 1000, 0.85);
-        let finalUrl = compressedDataUrl;
 
         if (hasGas) {
           const driveUrl = await uploadImageToGoogleDrive(compressedDataUrl, `${baseTitle}_${Date.now()}_${i + 1}`);
           if (driveUrl) {
-            finalUrl = driveUrl;
+            editProductImages.push(driveUrl);
+            successCount++;
           }
+          // 雲端上傳失敗時不再偷偷寫入 Base64，避免塞爆手機儲存空間與試算表
+        } else {
+          editProductImages.push(compressedDataUrl);
+          successCount++;
         }
-        editProductImages.push(finalUrl);
       }
 
       event.target.value = '';
       renderEditorGallery();
-      showToast(`已新增 ${files.length} 張商品圖片！`);
+      if (successCount > 0) {
+        showToast(`已成功上傳 ${successCount} 張商品圖片！`);
+      }
     }
 
     function addProductImageUrl() {
