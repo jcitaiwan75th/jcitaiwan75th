@@ -566,6 +566,7 @@
                 <select id="admin-order-filter" onchange="renderAdminOrders()" class="px-3.5 py-2 rounded-xl border border-slate-300 text-sm font-medium">
                   <option value="ALL">全部訂單狀態</option>
                   <option value="待對帳確認">待對帳確認</option>
+				  <option value="已收款">已收款</option>
                   <option value="已收款成團">已收款成團</option>
                   <option value="已出貨/可自取">已出貨/可自取</option>
                   <option value="已取消">已取消</option>
@@ -3139,6 +3140,7 @@
 
     function getStatusBadgeClass(status) {
       switch (status) {
+		case '已收款': return 'bg-teal-100 text-teal-800';
         case '已收款成團': return 'bg-emerald-100 text-emerald-800';
         case '已出貨/可自取': return 'bg-sky-100 text-sky-800';
         case '已取消': return 'bg-slate-200 text-slate-600';
@@ -3347,6 +3349,7 @@
               <span class="text-xs font-bold text-slate-500">變更狀態：</span>
               <select onchange="updateOrderStatus('${o.orderId}', this.value)" class="px-3 py-1.5 rounded-xl border border-slate-300 text-xs font-black bg-white">
                 <option value="待對帳確認" ${o.status === '待對帳確認' ? 'selected' : ''}>待對帳確認</option>
+				<option value="已收款" ${o.status === '已收款' ? 'selected' : ''}>已收款</option>
                 <option value="已收款成團" ${o.status === '已收款成團' ? 'selected' : ''}>已收款成團</option>
                 <option value="已出貨/可自取" ${o.status === '已出貨/可自取' ? 'selected' : ''}>已出貨/可自取</option>
                 <option value="已取消" ${o.status === '已取消' ? 'selected' : ''}>已取消</option>
