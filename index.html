@@ -2555,8 +2555,8 @@ function renderProductMedia(product, imgClass = 'w-full h-full object-cover') {
         return `
           <article onclick="openProductModal('${p.id}')" class="group bg-white rounded-2xl border border-slate-200 hover:border-jci-gold shadow-sm hover:shadow-xl transition-all duration-200 overflow-hidden flex flex-col cursor-pointer">
             <!-- Artwork Header -->
-            <div class="relative h-52 bg-white pt-11 px-3 pb-1 overflow-hidden flex items-center justify-center">
-              ${renderProductMedia(p, 'w-full h-full object-contain')}
+            <div class="relative h-44 bg-slate-100 overflow-hidden">
+              ${renderProductMedia(p)}
               <span class="absolute top-3 left-3 px-2.5 py-1 rounded-lg bg-jci-navy/90 text-jci-gold text-[11px] font-bold backdrop-blur-sm">
                 ${p.category}
               </span>
