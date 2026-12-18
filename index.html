@@ -2078,14 +2078,26 @@ function renderProductMedia(product, imgClass = 'w-full h-full object-cover') {
             }];
           }
 
+          const addrStr = String(r['寄送地址/自取區'] || '');
+          const isPickup = String(r['取貨方式'] || '').includes('自取');
+          const totalAmount = Number(r['應付總額']) || 0;
+          const shippingFee = isPickup ? 0 : 120;
+          const itemsSum = parsedItems.reduce((sum, it) => sum + (Number(it.unitPrice) || 0) * (Number(it.qty) || 1), 0);
+          const subtotal = itemsSum > 0 ? itemsSum : Math.max(0, totalAmount - shippingFee);
+          const discount = Math.max(0, subtotal + shippingFee - totalAmount);
+
           const existing = orders.find(o => o.orderId === oid);
           if (existing) {
             if (r['對帳狀態']) existing.status = String(r['對帳狀態']);
+            if (existing.deliveryMethod !== 'pickup' && Number(existing.shippingFee || 0) === 0) {
+              existing.subtotal = subtotal;
+              existing.discount = discount;
+              existing.shippingFee = shippingFee;
+              existing.totalAmount = totalAmount;
+            }
             existing.synced = true;
             updatedCount++;
           } else {
-            const addrStr = String(r['寄送地址/自取區'] || '');
-            const isPickup = String(r['取貨方式'] || '').includes('自取');
             orders.push({
               orderId: oid,
               createdAt: String(r['建立時間'] || ''),
@@ -2099,10 +2111,10 @@ function renderProductMedia(product, imgClass = 'w-full h-full object-cover') {
               paymentNote: '來自 Google Sheet 同步',
               memo: String(r['備註'] || ''),
               items: parsedItems,
-              subtotal: Number(r['應付總額']) || 0,
-              discount: 0,
-              shippingFee: 0,
-              totalAmount: Number(r['應付總額']) || 0,
+              subtotal,
+              discount,
+              shippingFee,
+              totalAmount,
               freeGifts: (r['滿額贈品'] && r['滿額贈品'] !== '無') ? String(r['滿額贈品']).split('、') : [],
               status: String(r['對帳狀態'] || '待對帳確認'),
               synced: true
@@ -3731,9 +3743,22 @@ listEl.innerHTML = filtered.map(o => {
 
       const headers = ['訂單編號', '建立時間', '訂單狀態', '預購人', '所屬分會', '聯絡電話', 'LINE_ID', '取貨方式', '自取區域或郵寄地址', '預購商品明細', '滿額贈品', '商品小計', '優惠折抵', '運費', '應收總金額', '付款說明', '備註'];
       const rows = orders.map(o => {
-        const itemsText = o.items.map(i => `${i.name}(${i.option})x${i.qty}`).join(' / ');
+        const itemsText = (o.items || []).map(i => `${i.name}(${i.option})x${i.qty}`).join(' / ');
         const giftsText = (o.freeGifts || []).join(' / ');
         const locationText = o.deliveryMethod === 'pickup' ? o.region : o.address;
+
+        // 自動拆開運費與商品小計（一併修正先前已同步的舊紀錄）
+        const totalAmount = Number(o.totalAmount) || 0;
+        let shippingFee = Number(o.shippingFee) || 0;
+        let subtotal = Number(o.subtotal) || 0;
+        let discount = Number(o.discount) || 0;
+        if (o.deliveryMethod !== 'pickup' && shippingFee === 0 && totalAmount > 0) {
+          shippingFee = 120;
+          const itemsSum = (o.items || []).reduce((sum, i) => sum + (Number(i.unitPrice) || 0) * (Number(i.qty) || 1), 0);
+          subtotal = itemsSum > 0 ? itemsSum : Math.max(0, totalAmount - shippingFee);
+          discount = Math.max(0, subtotal + shippingFee - totalAmount);
+        }
+
         return [
           o.orderId,
           o.createdAt,
@@ -3746,19 +3771,19 @@ listEl.innerHTML = filtered.map(o => {
           locationText,
           itemsText,
           giftsText,
-          o.subtotal,
-          o.discount,
-          o.shippingFee,
-          o.totalAmount,
+          subtotal,
+          discount,
+          shippingFee,
+          totalAmount,
           o.paymentNote,
           o.memo || ''
         ].map(val => {
- 	  let s = String(val ?? '');
-  	  if (/^[=+\-@\t\r]/.test(s)) {
-      s = "'" + s;
-      }
-      return `"${s.replace(/"/g, '""')}"`;
-      }).join(',');
+          let s = String(val ?? '');
+          if (/^[=+\-@\t\r]/.test(s)) {
+            s = "'" + s;
+          }
+          return `"${s.replace(/"/g, '""')}"`;
+        }).join(',');
       });
 
       const csvContent = '\uFEFF' + [headers.join(','), ...rows].join('\n');
