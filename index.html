@@ -1082,6 +1082,31 @@
   </div>
 
   <script>
+	  // 1. HTML 跳脫：把特殊符號轉成純文字，防止 XSS
+function escapeHtml(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+// 2. 圖片網址安檢：只允許安全協議，防止 javascript: 注入
+function safeImageUrl(url) {
+  const s = String(url ?? '').trim();
+  if (!s) return '';
+  if (
+    s.startsWith('https://') ||
+    s.startsWith('http://') ||
+    s.startsWith('data:image/') ||
+    s.startsWith('./') ||
+    s.startsWith('/')
+  ) {
+    return escapeHtml(s);
+  }
+  return '';
+}
  // 取得商品圖片陣列（相容舊版單一 imageUrl）
     function getProductImagesList(product) {
       if (!product) return [];
@@ -1095,13 +1120,16 @@
     }
 
     // 統一渲染商品主圖：有圖片就顯示第一張，否則顯示預設 SVG
-    function renderProductMedia(product, imgClass = 'w-full h-full object-cover') {
-      const imgs = getProductImagesList(product);
-      if (imgs.length > 0) {
-        return `<img src="${imgs[0]}" alt="${product.name}" class="${imgClass}" loading="lazy" />`;
-      }
-      return getProductArtworkSVG(product ? product.visualType : 'totebag');
+function renderProductMedia(product, imgClass = 'w-full h-full object-cover') {
+  const imgs = getProductImagesList(product);
+  if (imgs.length > 0) {
+    const safeSrc = safeImageUrl(imgs[0]);
+    if (safeSrc) {
+      return `<img src="${safeSrc}" alt="${escapeHtml(product ? product.name : '')}" class="${escapeHtml(imgClass)}" loading="lazy" />`;
     }
+  }
+  return getProductArtworkSVG(product ? product.visualType : 'totebag');
+}
 
     // ==================== 0. GOOGLE SHEETS WEBHOOK & LIFF DEFAULT CONFIG ====================
     // 部署完成 Code.gs 後，請將產生的 /exec 網址貼入下方引號中（這樣所有訪客打開網頁才會自動同步圖片與拼團進度）
@@ -1758,8 +1786,8 @@
       const labelText = isDesktop ? '電腦版' : '手機版';
 
       const url = (inputEl ? inputEl.value : '').trim();
-      if (!url) {
-        showToast(`請先輸入${labelText}圖片網址`);
+	  if (!url.startsWith('https://') && !url.startsWith('http://')) {
+        showToast('圖片網址必須以 https:// 或 http:// 開頭');
         return;
       }
       localStorage.setItem(storageKey, url);
@@ -3106,7 +3134,7 @@
       if (matched.length === 0) {
         resultsBox.innerHTML = `
           <div class="text-center py-8 text-rose-600 font-bold text-sm bg-rose-50 rounded-2xl border border-rose-200">
-            查無符合「${q}」的預購訂單，請確認手機號碼或訂單編號是否正確。
+            查無符合「${escapeHtml(qRaw)}」的預購訂單，請確認手機號碼或訂單編號是否正確。
           </div>
         `;
         return;
@@ -3117,22 +3145,22 @@
           <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200">
             <div>
               <span class="text-xs text-slate-500">訂單編號：</span>
-              <span class="font-black text-jci-navy text-sm">${o.orderId}</span>
-              <span class="text-xs text-slate-400 ml-2">${o.createdAt}</span>
+              <span class="font-black text-jci-navy text-sm">${escapeHtml(o.orderId)}</span>
+              <span class="text-xs text-slate-400 ml-2">${escapeHtml(o.createdAt)}</span>
             </div>
-            <span class="px-3 py-1 rounded-full text-xs font-black ${getStatusBadgeClass(o.status)}">${o.status}</span>
+            <span class="px-3 py-1 rounded-full text-xs font-black ${getStatusBadgeClass(o.status)}">${escapeHtml(o.status)}</span>
           </div>
           <div class="text-xs text-slate-600 grid grid-cols-1 sm:grid-cols-2 gap-1">
-            <div>預購人：<strong>${o.customerName}</strong> (${o.chapter})</div>
-            <div>取貨方式：<strong>${o.deliveryMethod === 'pickup' ? `分區自取 - ${o.region}` : `郵寄 - ${o.address}`}</strong></div>
+            <div>預購人：<strong>${escapeHtml(o.customerName)}</strong> (${escapeHtml(o.chapter)})</div>
+            <div>取貨方式：<strong>${o.deliveryMethod === 'pickup' ? `分區自取 - ${escapeHtml(o.region)}` : `郵寄 - ${escapeHtml(o.address)}`}</strong></div>
           </div>
           <div class="bg-white p-3 rounded-xl border border-slate-200 text-xs space-y-1">
-            ${o.items.map(i => `<div class="flex justify-between"><span>${i.name} (${i.option}) × ${i.qty}</span><span class="font-bold">NT$${(i.unitPrice * i.qty).toLocaleString()}</span></div>`).join('')}
-            ${o.freeGifts && o.freeGifts.length ? `<div class="pt-1 text-emerald-700 font-bold">🎁 滿額贈品：${o.freeGifts.join('、')}</div>` : ''}
+            ${(o.items || []).map(i => `<div class="flex justify-between"><span>${escapeHtml(i.name)} (${escapeHtml(i.option)}) × ${Number(i.qty) || 0}</span><span class="font-bold">NT$${((Number(i.unitPrice) || 0) * (Number(i.qty) || 0)).toLocaleString()}</span></div>`).join('')}
+            ${o.freeGifts && o.freeGifts.length ? `<div class="pt-1 text-emerald-700 font-bold">🎁 滿額贈品：${escapeHtml(o.freeGifts.join('、'))}</div>` : ''}
           </div>
           <div class="flex justify-between items-center text-sm font-black text-jci-navy">
-            <span>應付總額（含運費 NT$${o.shippingFee}）</span>
-            <span class="text-base text-jci-goldDark">NT$${o.totalAmount.toLocaleString()}</span>
+            <span>應付總額（含運費 NT$${Number(o.shippingFee) || 0}）</span>
+            <span class="text-base text-jci-goldDark">NT$${(Number(o.totalAmount) || 0).toLocaleString()}</span>
           </div>
         </div>
       `).join('');
@@ -3333,23 +3361,27 @@
         return;
       }
 
-      listEl.innerHTML = filtered.map(o => `
+listEl.innerHTML = filtered.map(o => {
+        // 【防禦 1】專門給 onclick / onchange 用的純淨 ID，濾掉所有危險符號
+        const safeIdJs = String(o.orderId || '').replace(/[^a-zA-Z0-9_-]/g, '');
+
+        // 【防禦 2】下面所有顯示在畫面上的文字欄位，全部包上 escapeHtml(...)
+        return `
         <div class="p-4 sm:p-5 rounded-2xl border border-slate-200 bg-slate-50/60 space-y-3">
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-slate-200">
             <div class="flex flex-wrap items-center gap-2">
-              <span class="font-black text-jci-navy text-sm">${o.orderId}</span>
-              <span class="text-xs text-slate-500">${o.createdAt}</span>
+              <span class="font-black text-jci-navy text-sm">${escapeHtml(o.orderId)}</span>
+              <span class="text-xs text-slate-500">${escapeHtml(o.createdAt)}</span>
               ${o.synced
                 ? `<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-bold">✓ 已同步至 Sheet</span>`
                 : `<span class="px-2 py-0.5 rounded-full bg-slate-200 text-slate-700 text-[11px] font-bold">僅本機儲存</span>
-                   <button type="button" onclick="retrySyncSingleOrder('${o.orderId}')" class="px-2 py-0.5 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 text-[11px] font-black transition-colors">補傳至 Sheet</button>`
+                   <button type="button" onclick="retrySyncSingleOrder('${safeIdJs}')" class="px-2 py-0.5 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 text-[11px] font-black transition-colors">補傳至 Sheet</button>`
               }
             </div>
             <div class="flex items-center gap-2">
               <span class="text-xs font-bold text-slate-500">變更狀態：</span>
-              <select onchange="updateOrderStatus('${o.orderId}', this.value)" class="px-3 py-1.5 rounded-xl border border-slate-300 text-xs font-black bg-white">
+              <select onchange="updateOrderStatus('${safeIdJs}', this.value)" class="px-3 py-1.5 rounded-xl border border-slate-300 text-xs font-black bg-white">
                 <option value="待對帳確認" ${o.status === '待對帳確認' ? 'selected' : ''}>待對帳確認</option>
-				<option value="已收款" ${o.status === '已收款' ? 'selected' : ''}>已收款</option>
                 <option value="已收款成團" ${o.status === '已收款成團' ? 'selected' : ''}>已收款成團</option>
                 <option value="已出貨/可自取" ${o.status === '已出貨/可自取' ? 'selected' : ''}>已出貨/可自取</option>
                 <option value="已取消" ${o.status === '已取消' ? 'selected' : ''}>已取消</option>
@@ -3358,23 +3390,24 @@
           </div>
 
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs text-slate-700">
-            <div><strong>預購人：</strong>${o.customerName}（${o.chapter}）</div>
-            <div><strong>電話 / LINE：</strong>${o.phone} / ${o.lineId}</div>
-            <div><strong>取貨：</strong>${o.deliveryMethod === 'pickup' ? `分區自取 (${o.region})` : `郵寄 (${o.address})`}</div>
+            <div><strong>預購人：</strong>${escapeHtml(o.customerName)}（${escapeHtml(o.chapter)}）</div>
+            <div><strong>電話 / LINE：</strong>${escapeHtml(o.phone)} / ${escapeHtml(o.lineId)}</div>
+            <div><strong>取貨：</strong>${o.deliveryMethod === 'pickup' ? `分區自取 (${escapeHtml(o.region)})` : `郵寄 (${escapeHtml(o.address)})`}</div>
           </div>
 
           <div class="bg-white p-3 rounded-xl border border-slate-200 text-xs space-y-1">
-            ${o.items.map(i => `<div class="flex justify-between"><span>• ${i.name} [${i.option}] × ${i.qty}</span><span class="font-bold">NT$${(i.unitPrice * i.qty).toLocaleString()}</span></div>`).join('')}
-            ${o.freeGifts && o.freeGifts.length ? `<div class="text-emerald-700 font-bold pt-1">🎁 滿額贈品：${o.freeGifts.join('、')}</div>` : ''}
-            ${o.memo ? `<div class="text-amber-800 pt-1">📝 備註：${o.memo}</div>` : ''}
+            ${(o.items || []).map(i => `<div class="flex justify-between"><span>• ${escapeHtml(i.name)} [${escapeHtml(i.option)}] × ${Number(i.qty) || 0}</span><span class="font-bold">NT$${((Number(i.unitPrice) || 0) * (Number(i.qty) || 0)).toLocaleString()}</span></div>`).join('')}
+            ${o.freeGifts && o.freeGifts.length ? `<div class="text-emerald-700 font-bold pt-1">🎁 滿額贈品：${escapeHtml(o.freeGifts.join('、'))}</div>` : ''}
+            ${o.memo ? `<div class="text-amber-800 pt-1">📝 備註：${escapeHtml(o.memo)}</div>` : ''}
           </div>
 
           <div class="flex justify-between items-center text-xs sm:text-sm">
-            <span class="text-slate-500">付款說明：${o.paymentNote}</span>
-            <span class="font-black text-jci-navy">應收總額：<span class="text-jci-goldDark text-base">NT$${o.totalAmount.toLocaleString()}</span></span>
+            <span class="text-slate-500">付款說明：${escapeHtml(o.paymentNote)}</span>
+            <span class="font-black text-jci-navy">應收總額：<span class="text-jci-goldDark text-base">NT$${(Number(o.totalAmount) || 0).toLocaleString()}</span></span>
           </div>
         </div>
-      `).join('');
+      `;
+      }).join('');
     }
 
     async function updateOrderStatus(orderId, newStatus) {
@@ -3605,6 +3638,10 @@
         showToast('請先輸入圖片網址');
         return;
       }
+	  if (!trimmed.startsWith('https://') && !trimmed.startsWith('http://')) {
+        showToast('圖片網址必須以 https:// 或 http:// 開頭');
+        return;
+      }
       editProductImages.push(trimmed);
       urlEl.value = '';
       renderEditorGallery();
@@ -3757,7 +3794,13 @@
           o.totalAmount,
           o.paymentNote,
           o.memo || ''
-        ].map(val => `"${String(val).replace(/"/g, '""')}"`).join(',');
+        ].map(val => {
+ 	  let s = String(val ?? '');
+  	  if (/^[=+\-@\t\r]/.test(s)) {
+      s = "'" + s;
+      }
+      return `"${s.replace(/"/g, '""')}"`;
+      }).join(',');
       });
 
       const csvContent = '\uFEFF' + [headers.join(','), ...rows].join('\n');
