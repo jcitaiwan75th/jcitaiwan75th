@@ -3000,7 +3000,7 @@ function renderProductMedia(product, imgClass = 'w-full h-full object-cover') {
       openOrderConfirmModal(newOrder);
     }
 
-    // 2. 客人按下確認視窗的「送出」後，才真正寫入本機、清空購物車並送往 Google Sheet
+  // 2. 客人按下確認視窗的「送出」後，才真正寫入本機、清空購物車並送往 Google Sheet
     async function executeActualOrderSubmit(newOrder) {
       // 儲存至本機訂單清單並即時更新進度條顯示
       orders.unshift(newOrder);
@@ -3032,92 +3032,6 @@ function renderProductMedia(product, imgClass = 'w-full h-full object-cover') {
         saveOrders();
         if (ok) loadPublicDataFromCloud();
         if (currentAdmin) renderAdminOrders();
-      }
-    }
-
-      // 儲存至本機訂單清單並即時更新進度條顯示
-      orders.unshift(newOrder);
-      saveOrders();
-      if (cloudLiveCounts && typeof cloudLiveCounts === 'object') {
-        newOrder.items.forEach(it => {
-          const q = Number(it.qty) || 0;
-          if (it.productId) {
-            cloudLiveCounts[it.productId] = (cloudLiveCounts[it.productId] || 0) + q;
-          }
-          if (it.name) {
-            cloudLiveCounts['name:' + it.name] = (cloudLiveCounts['name:' + it.name] || 0) + q;
-          }
-        });
-      }
-
-      // Clear Cart
-      cart = [];
-      saveCart();
-      updateCartUI();
-      toggleCartDrawer(false);
-      renderProducts(); // Refresh group-buying progress bars immediately
-
-      const hasWebhook = Boolean(getGasWebhookUrl());
-
-      // Show Success Receipt Modal immediately
-      document.getElementById('order-success-content').innerHTML = `
-        <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
-          <div class="flex justify-between">
-            <span class="text-slate-500">預購訂單編號</span>
-            <span class="font-black text-jci-navy select-all">${newOrder.orderId}</span>
-          </div>
-          <div class="flex justify-between">
-            <span class="text-slate-500">預購人 / 分會</span>
-            <span class="font-bold text-slate-800">${newOrder.customerName} (${newOrder.chapter})</span>
-          </div>
-          <div class="flex justify-between">
-            <span class="text-slate-500">取貨方式</span>
-            <span class="font-bold text-slate-800">${newOrder.deliveryMethod === 'pickup' ? `分區自取 (${newOrder.region})` : `郵寄配送 (${newOrder.address})`}</span>
-          </div>
-          <div class="flex justify-between">
-            <span class="text-slate-500">雲端試算表同步</span>
-            <span id="order-receipt-sync-status" class="font-bold ${hasWebhook ? 'text-amber-600' : 'text-slate-500'}">
-              ${hasWebhook ? '⏳ 正在寫入 Google Sheet...' : '💾 已儲存於本機（未設定雲端網址）'}
-            </span>
-          </div>
-          <div class="flex justify-between pt-2 border-t border-slate-200">
-            <span class="font-bold text-slate-700">預購應付總金額</span>
-            <span class="text-lg font-black text-jci-goldDark">NT$${newOrder.totalAmount.toLocaleString()}</span>
-          </div>
-        </div>
-
-        ${newOrder.freeGifts.length > 0 ? `
-          <div class="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-800">
-            <div class="font-black mb-1">🎁 本單獲贈滿額好禮：</div>
-            <div>${newOrder.freeGifts.join('、')}</div>
-          </div>
-        ` : ''}
-
-        <div class="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-900 space-y-1.5">
-          <div class="font-black">📌 後續對帳與聯繫窗口：</div>
-          <p>提交預購單後，將由總會line@提供付款資訊。如有疑問請洽：</p>
-          <p class="font-bold">• 組務副總 陳漢璋 0977-404-828<br/>• 理事 江威克 0912-913-090<br/>• 主委 陳和誠 0977-134-519</p>
-        </div>
-
-        <button onclick="document.getElementById('order-success-modal').classList.add('hidden')" class="w-full py-3 rounded-xl bg-jci-navy text-jci-gold font-black text-sm">
-          完成並關閉視窗
-        </button>
-      `;
-      document.getElementById('order-success-modal').classList.remove('hidden');
-
-      // Asynchronously push order to Google Sheets Webhook
-      if (hasWebhook) {
-        pushOrderToGoogleSheet(newOrder).then(ok => {
-          newOrder.synced = ok;
-          saveOrders();
-          const statusEl = document.getElementById('order-receipt-sync-status');
-          if (statusEl) {
-            statusEl.className = ok ? 'font-bold text-emerald-600' : 'font-bold text-rose-600';
-            statusEl.textContent = ok ? '✓ 已同步回傳至 Google Sheet' : '⚠ 雲端同步失敗（本機已保留，後台可補傳）';
-          }
-          if (ok) loadPublicDataFromCloud();
-          if (currentAdmin) renderAdminOrders();
-        });
       }
     }
 
@@ -3423,7 +3337,7 @@ listEl.innerHTML = filtered.map(o => {
             </div>
             <div class="flex items-center gap-2">
               <span class="text-xs font-bold text-slate-500">變更狀態：</span>
-              <select onchange="('${safeIdJs}', this.value)" class="px-3 py-1.5 rounded-xl border border-slate-300 text-xs font-black bg-white">
+              <select onchange="updateOrderStatus('${safeIdJs}', this.value)" class="px-3 py-1.5 rounded-xl border border-slate-300 text-xs font-black bg-white">
                 <option value="待對帳確認" ${o.status === '待對帳確認' ? 'selected' : ''}>待對帳確認</option>
 				<option value="已收款" ${o.status === '已收款' ? 'selected' : ''}>已收款</option>
                 <option value="已收款成團" ${o.status === '已收款成團' ? 'selected' : ''}>已收款成團</option>
