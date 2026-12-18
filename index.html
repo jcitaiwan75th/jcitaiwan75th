@@ -1135,9 +1135,12 @@ function renderProductMedia(product, imgClass = 'w-full h-full object-cover') {
     // 部署完成 Code.gs 後，請將產生的 /exec 網址貼入下方引號中（這樣所有訪客打開網頁才會自動同步圖片與拼團進度）
     const DEFAULT_GAS_WEBHOOK_URL = "https://script.google.com/macros/s/AKfycbzjUk_0qaolYOwt5_RVUdOuFfn9gtkEtwQz5O078v81CxZn0chXLEnqj1AOfNjiyzyAEQ/exec";
     // （選填）若使用 LINE LIFF 入口，請將 LIFF ID 貼入下方引號中
-    const DEFAULT_LIFF_ID = "";
+// （選填）若使用 LINE LIFF 入口，請將 LIFF ID 貼入下方引號中
+    const DEFAULT_LIFF_ID = "2013278101-IY5zLZMK";
 
     let currentLineUserId = "";
+    let pendingOrderDraft = null;
+    let isSubmittingOrder = false;
     let cloudLiveCounts = null;
 
     const GAS_APPS_SCRIPT_TEMPLATE = `// 基於資安考量，完整的 Google Apps Script 後端程式碼（含試算表 ID、雲端硬碟資料夾 ID 與後端帳密驗證邏輯）
@@ -2947,6 +2950,7 @@ function renderProductMedia(product, imgClass = 'w-full h-full object-cover') {
       document.getElementById('summary-total').textContent = `NT$${totals.finalTotal.toLocaleString()}`;
     }
 
+// 1. 按下結帳按鈕：先整理訂單資料，打開【訂單明細確認】視窗（尚未寫入 Google Sheet）
     function submitPreorder(e) {
       e.preventDefault();
       if (cart.length === 0) return;
@@ -2965,7 +2969,7 @@ function renderProductMedia(product, imgClass = 'w-full h-full object-cover') {
 
       const combinedGifts = [...selectedPlanAGifts, ...totals.freeGifts];
       const memoEl = document.getElementById('order-memo');
-	  const userMemo = memoEl ? memoEl.value.trim() : '';
+      const userMemo = memoEl ? memoEl.value.trim() : '';
       const promoNote = totals.discountDetails.length > 0 ? `[套用優惠：${totals.discountDetails.join('；')}]` : '';
       const finalMemo = [promoNote, userMemo].filter(Boolean).join(' ');
 
@@ -2991,6 +2995,45 @@ function renderProductMedia(product, imgClass = 'w-full h-full object-cover') {
         status: '待對帳確認',
         synced: false
       };
+
+      // 打開【訂單明細確認】視窗；若客人按「返回修改」，購物車與表單資料都會原封不動保留
+      openOrderConfirmModal(newOrder);
+    }
+
+    // 2. 客人按下確認視窗的「送出」後，才真正寫入本機、清空購物車並送往 Google Sheet
+    async function executeActualOrderSubmit(newOrder) {
+      // 儲存至本機訂單清單並即時更新進度條顯示
+      orders.unshift(newOrder);
+      saveOrders();
+      if (cloudLiveCounts && typeof cloudLiveCounts === 'object') {
+        newOrder.items.forEach(it => {
+          const q = Number(it.qty) || 0;
+          if (it.productId) {
+            cloudLiveCounts[it.productId] = (cloudLiveCounts[it.productId] || 0) + q;
+          }
+          if (it.name) {
+            cloudLiveCounts['name:' + it.name] = (cloudLiveCounts['name:' + it.name] || 0) + q;
+          }
+        });
+      }
+
+      // 清空購物車與關閉側邊欄
+      cart = [];
+      saveCart();
+      updateCartUI();
+      toggleCartDrawer(false);
+      renderProducts();
+
+      // 等待寫入 Google Sheet（寫入完成時 GAS 會立刻由總會 LINE@ 推播匯款帳號）
+      const hasWebhook = Boolean(getGasWebhookUrl());
+      if (hasWebhook) {
+        const ok = await pushOrderToGoogleSheet(newOrder);
+        newOrder.synced = ok;
+        saveOrders();
+        if (ok) loadPublicDataFromCloud();
+        if (currentAdmin) renderAdminOrders();
+      }
+    }
 
       // 儲存至本機訂單清單並即時更新進度條顯示
       orders.unshift(newOrder);
@@ -3829,6 +3872,244 @@ listEl.innerHTML = filtered.map(o => {
       checkAdminHash();
     });
     window.addEventListener('hashchange', checkAdminHash);
+	  // ==================== 訂單明細確認視窗 & 雙向 LINE@ 送出邏輯 ====================
+// ==================== 訂單明細確認視窗 & 雙向 LINE@ 送出邏輯 ====================
+    function formatOrderDelivery(order) {
+      if (order.deliveryMethod === 'pickup') {
+        return `分區自取${order.region ? ` (${order.region})` : ''}`;
+      }
+      return `郵寄配送${order.address ? ` (${order.address})` : ''}`;
+    }
+
+    function openOrderConfirmModal(orderDraft) {
+      pendingOrderDraft = {
+        ...orderDraft,
+        lineUserId: orderDraft.lineUserId || currentLineUserId || ''
+      };
+
+      const buyerName = pendingOrderDraft.customerName || pendingOrderDraft.name || '';
+      document.getElementById('confirm-order-id').textContent = pendingOrderDraft.orderId || '';
+      document.getElementById('confirm-buyer').textContent =
+        `${buyerName}${pendingOrderDraft.chapter ? ` (${pendingOrderDraft.chapter})` : ''}`;
+      document.getElementById('confirm-phone').textContent = pendingOrderDraft.phone || '';
+      document.getElementById('confirm-delivery').textContent = formatOrderDelivery(pendingOrderDraft);
+
+      // 渲染商品明細與優惠折抵
+      const items = Array.isArray(pendingOrderDraft.items) ? pendingOrderDraft.items : [];
+      const discount = Number(pendingOrderDraft.discount || 0);
+      const itemsHtml = items.map(item => {
+        const qty = Number(item.qty ?? item.quantity ?? 1);
+        const unitPrice = Number(item.unitPrice ?? item.price ?? 0);
+        const subTotal = Number(item.subtotal ?? (unitPrice * qty));
+        const opt = item.option || item.spec || item.size || '';
+        return `
+          <div class="py-2 flex items-start justify-between gap-3">
+            <div>
+              <div class="font-bold text-slate-900">${item.name || ''}</div>
+              ${opt ? `<div class="text-xs text-slate-500">規格：${opt}</div>` : ''}
+            </div>
+            <div class="text-right shrink-0">
+              <div class="text-xs text-slate-500">x ${qty}</div>
+              <div class="font-bold text-slate-900">NT$${subTotal.toLocaleString()}</div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      const discountHtml = discount > 0
+        ? `<div class="py-2 flex items-center justify-between text-xs text-emerald-700 font-bold">
+             <span>優惠折抵</span>
+             <span>-NT$${discount.toLocaleString()}</span>
+           </div>`
+        : '';
+
+      document.getElementById('confirm-items-list').innerHTML = itemsHtml + discountHtml;
+
+      // 滿額贈品與方案 A 贈品
+      const giftsBox = document.getElementById('confirm-gifts-box');
+      const giftList = Array.isArray(pendingOrderDraft.freeGifts)
+        ? pendingOrderDraft.freeGifts
+        : (Array.isArray(pendingOrderDraft.gifts) ? pendingOrderDraft.gifts : []);
+
+      if (giftList.length > 0) {
+        giftsBox.classList.remove('hidden');
+        giftsBox.innerHTML = `🎁 <strong>本單獲贈好禮：</strong>${giftList.join('、')}`;
+      } else {
+        giftsBox.classList.add('hidden');
+        giftsBox.innerHTML = '';
+      }
+
+      const shipping = Number(pendingOrderDraft.shippingFee ?? 0);
+      const total = Number(pendingOrderDraft.totalAmount ?? 0);
+      document.getElementById('confirm-shipping').textContent = shipping > 0 ? `NT$${shipping.toLocaleString()}` : '免運';
+      document.getElementById('confirm-total').textContent = `NT$${total.toLocaleString()}`;
+
+      const modal = document.getElementById('order-confirm-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeOrderConfirmModal() {
+      if (isSubmittingOrder) return;
+      const modal = document.getElementById('order-confirm-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    // 組合消費者端自動送進 LINE@ 聊天室的「訂單明細」文字
+    function buildUserLineOrderMessage(order) {
+      const buyerName = order.customerName || order.name || '';
+      const items = Array.isArray(order.items) ? order.items : [];
+      const itemLines = items.map((item, idx) => {
+        const qty = Number(item.qty ?? item.quantity ?? 1);
+        const unitPrice = Number(item.unitPrice ?? item.price ?? 0);
+        const opt = item.option || item.spec || item.size || '';
+        const subTotal = Number(item.subtotal ?? (unitPrice * qty));
+        return `${idx + 1}. ${item.name}${opt ? `（${opt}）` : ''} × ${qty} ＝ NT$${subTotal.toLocaleString()}`;
+      });
+
+      const giftList = Array.isArray(order.freeGifts) ? order.freeGifts : [];
+      const discount = Number(order.discount || 0);
+      const shipping = Number(order.shippingFee ?? 0);
+      const total = Number(order.totalAmount ?? 0);
+
+      return [
+        '📋 【JCI 第75屆紀念商品預購明細】',
+        `訂單編號：${order.orderId}`,
+        `訂購人：${buyerName}${order.chapter ? ` (${order.chapter})` : ''}`,
+        `電話：${order.phone}`,
+        `取貨：${formatOrderDelivery(order)}`,
+        '------------------',
+        ...itemLines,
+        ...(discount > 0 ? [`優惠折抵：-NT$${discount.toLocaleString()}`] : []),
+        ...(giftList.length > 0 ? [`🎁 贈品：${giftList.join('、')}`] : []),
+        ...(order.memo ? [`備註：${order.memo}`] : []),
+        `運費：${shipping > 0 ? `NT$${shipping.toLocaleString()}` : '免運'}`,
+        `應付總金額：NT$${total.toLocaleString()}`
+      ].join('\n');
+    }
+
+    // 按下確認視窗的「送出」：先送明細到聊天室 → 寫入 Sheet（觸發總會推播匯款帳號）→ 關閉回 LINE@
+    async function confirmAndSubmitOrder() {
+      if (isSubmittingOrder || !pendingOrderDraft) return;
+      isSubmittingOrder = true;
+
+      const submitBtn = document.getElementById('btn-confirm-submit');
+      const backBtn = document.getElementById('btn-confirm-back');
+      submitBtn.disabled = true;
+      backBtn.disabled = true;
+      submitBtn.textContent = '訂單送出中，請稍候...';
+
+      const order = pendingOrderDraft;
+      const inLineClient = (typeof liff !== 'undefined' && liff.isInClient && liff.isInClient());
+
+      try {
+        // (A) 消費者端自動送出訂單明細至總會 LINE@ 聊天室（不扣推播額度）
+        if (inLineClient) {
+          try {
+            await liff.sendMessages([{ type: 'text', text: buildUserLineOrderMessage(order) }]);
+          } catch (liffErr) {
+            console.warn('LINE sendMessages 略過:', liffErr);
+          }
+        }
+
+        // (B) 寫入 Google Sheet 並觸發總會 LINE@ 推播匯款帳號
+        await executeActualOrderSubmit(order);
+
+        pendingOrderDraft = null;
+        isSubmittingOrder = false;
+        closeOrderConfirmModal();
+
+        // (C) 若在 LINE@ 內開啟，自動關閉視窗回到聊天室
+        if (inLineClient) {
+          liff.closeWindow();
+        } else {
+          alert(
+            `預購訂單已送出！（編號：${order.orderId}）\n\n` +
+            `預購商品-匯款帳號\n(013)國泰世華銀行\n699500933066\n\n` +
+            `匯款完成後請回到總會 LINE@ 告知帳號後五碼或上傳截圖。`
+          );
+        }
+      } catch (err) {
+        console.error('送出訂單失敗:', err);
+        alert('訂單送出過程發生連線異常，請稍後再試或截圖聯繫服務窗口。');
+      } finally {
+        isSubmittingOrder = false;
+        submitBtn.disabled = false;
+        backBtn.disabled = false;
+        submitBtn.textContent = '送出';
+      }
+    }
   </script>
+	<!-- 【訂單明細確認】視窗（按下「送出」才寫入 Google Sheet 並回到 LINE@） -->
+	<div id="order-confirm-modal" class="fixed inset-0 z-[70] hidden items-center justify-center bg-slate-900/70 backdrop-blur-sm p-4">
+  <div class="w-full max-w-lg rounded-3xl bg-white shadow-2xl overflow-hidden border-2 border-amber-300 max-h-[90vh] flex flex-col">
+    <!-- 頂部深藍標頭 -->
+    <div class="bg-[#0B1B36] text-white px-6 py-5 text-center shrink-0">
+      <div class="inline-flex items-center justify-center w-11 h-11 rounded-full bg-amber-400/20 text-amber-300 text-xl mb-2">📋</div>
+      <h3 class="text-xl font-black tracking-wide">訂單明細確認</h3>
+      <p class="text-xs text-slate-300 mt-1">請確認以下預購資料與商品明細無誤後再按送出</p>
+    </div>
+
+    <!-- 可捲動明細區 -->
+    <div class="p-5 overflow-y-auto space-y-4 text-sm text-slate-700">
+      <!-- 基本資料 -->
+      <div class="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 space-y-2">
+        <div class="flex justify-between gap-3">
+          <span class="text-slate-500">預購訂單編號</span>
+          <span id="confirm-order-id" class="font-black text-slate-900"></span>
+        </div>
+        <div class="flex justify-between gap-3">
+          <span class="text-slate-500">預購人 / 分會</span>
+          <span id="confirm-buyer" class="font-bold text-slate-900 text-right"></span>
+        </div>
+        <div class="flex justify-between gap-3">
+          <span class="text-slate-500">聯絡電話</span>
+          <span id="confirm-phone" class="font-bold text-slate-900"></span>
+        </div>
+        <div class="flex justify-between gap-3">
+          <span class="text-slate-500">取貨方式</span>
+          <span id="confirm-delivery" class="font-bold text-slate-900 text-right"></span>
+        </div>
+      </div>
+
+      <!-- 商品資訊明細 -->
+      <div class="rounded-2xl border border-slate-200 p-4">
+        <div class="text-xs font-black text-slate-500 mb-2.5">購買商品明細</div>
+        <div id="confirm-items-list" class="divide-y divide-slate-100"></div>
+        <div id="confirm-gifts-box" class="hidden mt-3 pt-3 border-t border-dashed border-amber-300 text-xs text-amber-800 bg-amber-50/70 rounded-xl p-2.5"></div>
+      </div>
+
+      <!-- 金額總計 -->
+      <div class="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 space-y-1.5">
+        <div class="flex justify-between text-xs text-slate-500">
+          <span>運費</span>
+          <span id="confirm-shipping" class="font-bold text-slate-700"></span>
+        </div>
+        <div class="flex justify-between items-center pt-1.5 border-t border-slate-200">
+          <span class="font-black text-slate-900">預購應付總金額</span>
+          <span id="confirm-total" class="text-xl font-black text-amber-600"></span>
+        </div>
+      </div>
+
+      <!-- 流程提示 -->
+      <div class="rounded-2xl bg-amber-50 border border-amber-200 p-3.5 text-xs text-amber-900 leading-relaxed">
+        📌 按下「<strong>送出</strong>」後系統將自動回到總會 LINE@ 並發送訂單明細與匯款帳號；完成匯款後，請於 LINE@ 聊天室回覆帳號後五碼或上傳截圖，由工作人員為您對帳。
+      </div>
+    </div>
+
+    <!-- 底部按鈕 -->
+    <div class="p-4 border-t border-slate-200 bg-white grid grid-cols-3 gap-3 shrink-0">
+      <button type="button" id="btn-confirm-back" onclick="closeOrderConfirmModal()"
+        class="col-span-1 py-3 rounded-xl border border-slate-300 text-slate-700 font-bold text-sm hover:bg-slate-50">
+        返回修改
+      </button>
+      <button type="button" id="btn-confirm-submit" onclick="confirmAndSubmitOrder()"
+        class="col-span-2 py-3 rounded-xl bg-[#0B1B36] text-amber-300 font-black text-sm hover:bg-slate-800 disabled:opacity-50">
+        送出
+      </button>
+    </div>
+  </div>
+</div>
 </body>
 </html>
